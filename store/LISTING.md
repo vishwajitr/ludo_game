@@ -47,7 +47,7 @@ Play offline with no sign-up. A small banner sits below the screen and an occasi
 
 **App icon** (512x512): `store/icon-512.png`
 **Feature graphic** (1024x500): `store/feature-graphic.png`
-**Phone screenshots** (min 2): `store/screenshots/1-home.png` ... `6-snakes-game.png` (5 and 6 show Snakes & Ladders)
+**Phone screenshots** (min 2): `store/screenshots/1-home.png` ... `6-snakes-setup.png`, captioned and framed by `tools/gen_store_assets.py`; upload in file order
 
 ## App content (Play Console)
 
