@@ -61,7 +61,7 @@ fun LogoMark(modifier: Modifier = Modifier, dim: androidx.compose.ui.unit.Dp = 1
 }
 
 @Composable
-fun HomeScreen(canContinue: Boolean, onContinue: () -> Unit, onNew: () -> Unit, onHowTo: () -> Unit, onLeaderboard: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(canContinue: Boolean, onContinue: () -> Unit, onNew: () -> Unit, onSnakes: () -> Unit, onHowTo: () -> Unit, onLeaderboard: () -> Unit, onSettings: () -> Unit) {
     val c = Ludo.colors
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { IconSquare(LudoIcons.Settings, "Settings", onSettings) }
@@ -77,6 +77,7 @@ fun HomeScreen(canContinue: Boolean, onContinue: () -> Unit, onNew: () -> Unit, 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (canContinue) ContinueCard(onContinue)
             PrimaryButton("New game", onNew, icon = LudoIcons.Play)
+            SecondaryButton("Snakes & Ladders", onSnakes)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MenuTile("Leaderboard", LudoIcons.Trophy, c.accent, onLeaderboard, Modifier.weight(1f))
                 MenuTile("How to play", LudoIcons.Book, Color.BLUE.light, onHowTo, Modifier.weight(1f))

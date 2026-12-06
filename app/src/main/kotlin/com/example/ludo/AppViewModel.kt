@@ -16,6 +16,8 @@ sealed interface Screen {
     data object Settings : Screen
     data object HowTo : Screen
     data object Leaderboard : Screen
+    data object Snakes : Screen
+    data object SnakesLeaderboard : Screen
     data class Results(val ranking: List<Pair<Seat, Color>>) : Screen
 }
 
@@ -30,6 +32,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     val settings = c.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val saved = c.savedGame.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val history = c.history.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val snakesHistory = c.snakesHistory.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
     val screen = _screen.asStateFlow()
@@ -38,10 +41,17 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     private val _game = MutableStateFlow<GameViewModel?>(null)
     val game = _game.asStateFlow()
 
+    /** Snakes & Ladders setup; lives here so it survives a trip to its leaderboard. */
+    private val _snakes = MutableStateFlow(com.example.ludo.ui.SnakesConfig())
+    val snakes = _snakes.asStateFlow()
+    fun updateSnakes(f: (com.example.ludo.ui.SnakesConfig) -> com.example.ludo.ui.SnakesConfig) = _snakes.update(f)
+
     fun go(s: Screen) { _screen.value = s }
     fun openSetup() { _setup.update { it.copy(rules = settings.value.rules) }; go(Screen.Setup) }
     fun updateSetup(f: (SetupConfig) -> SetupConfig) = _setup.update(f)
     fun clearHistory() { viewModelScope.launch { c.clearHistory() } }
+    fun clearSnakesHistory() { viewModelScope.launch { c.clearHistory(snakes = true) } }
+    fun addSnakesRecord(r: GameRecord) { viewModelScope.launch { c.addRecord(r, snakes = true) } }
     fun updateSettings(f: (Settings) -> Settings) { viewModelScope.launch { c.updateSettings(f) } }
 
     fun startGame() {

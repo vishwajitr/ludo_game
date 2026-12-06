@@ -15,10 +15,11 @@ import ludo.engine.*
 import java.text.DateFormat
 import java.util.Date
 
-private fun label(name: String, bot: Difficulty?) = if (bot == null) name else "$name (${bot.name.lowercase()} bot)"
+private fun label(name: String, bot: Difficulty?, levels: Boolean) = if (bot == null) name else if (levels) "$name (${bot.name.lowercase()} bot)" else "$name (bot)"
 
 @Composable
-fun LeaderboardScreen(records: List<GameRecord>, onClear: () -> Unit, onBack: () -> Unit) {
+/** [subtitle] names the game; [botLevels] = false where bots have no difficulty (Snakes & Ladders). */
+fun LeaderboardScreen(records: List<GameRecord>, onClear: () -> Unit, subtitle: String = "Ludo", botLevels: Boolean = true, onBack: () -> Unit) {
     var includeBots by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val stats = remember(records, includeBots) { leaderboard(records, includeBots) }
@@ -38,7 +39,7 @@ fun LeaderboardScreen(records: List<GameRecord>, onClear: () -> Unit, onBack: ()
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ScreenHeader("Leaderboard", onBack, "Finished games on this device")
+            ScreenHeader("Leaderboard", onBack, "$subtitle games on this device")
             if (records.isEmpty()) {
                 Section("No games yet") { Text("Finish a game and the results will show up here.", Modifier.padding(vertical = 8.dp), color = Ludo.colors.textMuted) }
             } else {
@@ -53,7 +54,7 @@ fun LeaderboardScreen(records: List<GameRecord>, onClear: () -> Unit, onBack: ()
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(label(s.name, s.bot), style = MaterialTheme.typography.titleSmall, color = Ludo.colors.text)
+                                Text(label(s.name, s.bot, botLevels), style = MaterialTheme.typography.titleSmall, color = Ludo.colors.text)
                                 Text("${s.games} games · ${s.winPercent}% wins", style = MaterialTheme.typography.bodySmall, color = Ludo.colors.textMuted)
                             }
                             Text("${s.wins} wins", style = MaterialTheme.typography.titleMedium, color = Ludo.colors.accent)

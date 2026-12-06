@@ -91,9 +91,9 @@ class Ads(private val activity: Activity) {
     private companion object { const val COOLDOWN_MS = 120_000L } // ponytail: one fixed cap; tune from AdMob stats if needed
 }
 
-/** Anchored adaptive banner; draws nothing until ads are allowed. */
+/** Anchored adaptive banner from ad unit [unitId] (one per game, so AdMob reports them apart); draws nothing until ads are allowed. */
 @Composable
-fun AdBanner(ads: Ads, modifier: Modifier = Modifier) {
+fun AdBanner(ads: Ads, modifier: Modifier = Modifier, unitId: String = BuildConfig.ADMOB_BANNER_ID) {
     val ready by ads.ready.collectAsStateWithLifecycle()
     if (!ready) return
     val context = LocalContext.current
@@ -101,8 +101,8 @@ fun AdBanner(ads: Ads, modifier: Modifier = Modifier) {
         // ponytail: deprecated but still the standard-height anchored banner; the "large" replacement is much taller
         @Suppress("DEPRECATION")
         val size = remember(maxWidth) { AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, maxWidth.value.toInt()) }
-        val view = remember(size) {
-            AdView(context).apply { setAdSize(size); adUnitId = BuildConfig.ADMOB_BANNER_ID; loadAd(AdRequest.Builder().build()) }
+        val view = remember(size, unitId) {
+            AdView(context).apply { setAdSize(size); adUnitId = unitId; loadAd(AdRequest.Builder().build()) }
         }
         DisposableEffect(view) { onDispose { view.destroy() } }
         AndroidView({ view }, Modifier.fillMaxWidth().height(size.height.dp))

@@ -27,6 +27,9 @@ android {
         manifestPlaceholders["admobAppId"] = providers.gradleProperty("ADMOB_APP_ID").get()
         buildConfigField("String", "ADMOB_BANNER_ID", "\"${providers.gradleProperty("ADMOB_BANNER_ID").get()}\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${providers.gradleProperty("ADMOB_INTERSTITIAL_ID").get()}\"")
+        // Snakes & Ladders screens get their own banner unit so AdMob reports them apart from Ludo; until
+        // ADMOB_SNAKES_BANNER_ID is set they share the Ludo banner unit.
+        buildConfigField("String", "ADMOB_SNAKES_BANNER_ID", "\"${providers.gradleProperty("ADMOB_SNAKES_BANNER_ID").orElse(providers.gradleProperty("ADMOB_BANNER_ID")).get()}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -46,6 +49,7 @@ android {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
             buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
             buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+            buildConfigField("String", "ADMOB_SNAKES_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
         }
         release {
             isMinifyEnabled = true
@@ -66,6 +70,8 @@ tasks.configureEach {
     if (name == "bundleRelease" || name == "assembleRelease") doFirst {
         if (listOf("ADMOB_APP_ID", "ADMOB_BANNER_ID", "ADMOB_INTERSTITIAL_ID").any { providers.gradleProperty(it).get().contains("3940256099942544") })
             logger.warn("WARNING: building a release with Google's TEST AdMob ids; set ADMOB_APP_ID, ADMOB_BANNER_ID and ADMOB_INTERSTITIAL_ID in ~/.gradle/gradle.properties")
+        if (!providers.gradleProperty("ADMOB_SNAKES_BANNER_ID").isPresent)
+            logger.warn("WARNING: ADMOB_SNAKES_BANNER_ID is not set, so Snakes & Ladders banners are reported under the Ludo banner unit")
     }
 }
 

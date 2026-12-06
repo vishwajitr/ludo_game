@@ -38,6 +38,7 @@ private val ONE_SIX = booleanPreferencesKey("oneOrSix")
 private val ANY_ROLL = booleanPreferencesKey("anyRoll")
 private val SAVED = stringPreferencesKey("savedGame")
 private val HISTORY = stringPreferencesKey("history")
+private val SNAKES_HISTORY = stringPreferencesKey("snakesHistory") // Snakes & Ladders keeps its own leaderboard
 private const val MAX_RECORDS = 200
 
 class AppContainer(context: Context) {
@@ -66,8 +67,10 @@ class AppContainer(context: Context) {
 
     /** Finished games, newest first (kept locally; capped so the file stays small). */
     val history: Flow<List<GameRecord>> = ds.data.map { p -> HistoryCodec.decode(p[HISTORY].orEmpty()) }
-    suspend fun addRecord(r: GameRecord) {
-        ds.edit { p -> p[HISTORY] = HistoryCodec.encode((listOf(r) + HistoryCodec.decode(p[HISTORY].orEmpty())).take(MAX_RECORDS)) }
+    val snakesHistory: Flow<List<GameRecord>> = ds.data.map { p -> HistoryCodec.decode(p[SNAKES_HISTORY].orEmpty()) }
+    suspend fun addRecord(r: GameRecord, snakes: Boolean = false) {
+        val k = if (snakes) SNAKES_HISTORY else HISTORY
+        ds.edit { p -> p[k] = HistoryCodec.encode((listOf(r) + HistoryCodec.decode(p[k].orEmpty())).take(MAX_RECORDS)) }
     }
-    suspend fun clearHistory() { ds.edit { it.remove(HISTORY) } }
+    suspend fun clearHistory(snakes: Boolean = false) { ds.edit { it.remove(if (snakes) SNAKES_HISTORY else HISTORY) } }
 }
