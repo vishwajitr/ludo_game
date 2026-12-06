@@ -17,6 +17,9 @@ crop("1_home", "1-home", 100, 2040)
 crop("2_setup", "2-setup", 100, 2040)
 crop("3_game", "3-game", 100, 1920)
 crop("4_game", "4-game", 100, 1920)
+# Snakes & Ladders: the banner starts at y=2168, so these stop at 2150 (keeps the Start button and the dice in frame)
+crop("5_snakes_setup", "5-snakes-setup", 100, 2050)
+crop("6_snakes_game", "6-snakes-game", 100, 2050)
 
 # --- 512x512 icon (same artwork as the adaptive launcher icon), drawn at 4x and downsampled
 S = 2048
@@ -43,7 +46,7 @@ fg.paste(shadow, (0, 0), shadow.filter(ImageFilter.GaussianBlur(14)))
 fg.paste(board, (580, 50), mask)
 g = ImageDraw.Draw(fg)
 g.text((60, 130), "Ludo", font=ImageFont.truetype(FONT, 150, index=1), fill="white")
-g.text((64, 310), "The classic board game", font=ImageFont.truetype(FONT, 38), fill="#BFD6FF")
+g.text((64, 310), "+ Snakes & Ladders", font=ImageFont.truetype(FONT, 38), fill="#BFD6FF")
 g.text((64, 360), "2-4 players  |  Smart bots  |  Offline", font=ImageFont.truetype(FONT, 30), fill="#8FB0E8")
 fg.save(os.path.join(ROOT, "feature-graphic.png"), optimize=True)
 print("ok")

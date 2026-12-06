@@ -1,13 +1,13 @@
 # Google Play listing – Ludo
 
-Package ID: `com.vishwajitr.ludo` · Version 1.0.0 (code 1) · Upload file: `app/build/outputs/bundle/release/app-release.aab`, built after the AdMob setup below
+Package ID: `com.vishwajitr.ludo` · Version 1.1.0 (code 4) · Upload file: `app/build/outputs/bundle/release/app-release.aab`, built after the AdMob setup below
 
 ## Store listing
 
 **App name** (max 30): `Ludo Classic: Board Game`
 
 **Short description** (max 80):
-`Classic Ludo for 2-4 players. Play friends or smart bots, even offline.`
+`Classic Ludo plus Snakes & Ladders for 2-4 players. Friends or bots, offline.`
 
 **Full description** (max 4000):
 
@@ -31,23 +31,29 @@ BUILT TO FEEL GOOD
 - Your game is saved after every move, so you can continue any time
 - A local leaderboard that tracks wins on your device
 
+NEW: SNAKES & LADDERS
+- A second classic in the same app: climb the ladders, dodge the snakes, first to 100 wins
+- 2 to 4 players, with friends or against the computer
+- A 6 rolls again, and you need the exact roll to land on 100
+- Its own leaderboard, kept separate from Ludo
+
 ACCESSIBLE
 - Colorblind mode gives every player a different token shape
 - Labelled tokens and dice for screen readers, and large touch targets
 
-NO DISTRACTIONS DURING PLAY
-No account needed. A small banner ad appears on the menus only, never on the board or during a turn. Your games, names and scores stay on your phone.
+NO ACCOUNT NEEDED
+Play offline with no sign-up. A small banner sits below the screen and an occasional full-screen ad appears between screens, never in the middle of a turn. Your games, names and scores stay on your phone.
 ```
 
 **App icon** (512x512): `store/icon-512.png`
 **Feature graphic** (1024x500): `store/feature-graphic.png`
-**Phone screenshots** (min 2): `store/screenshots/1-home.png` ... `4-game.png`
+**Phone screenshots** (min 2): `store/screenshots/1-home.png` ... `6-snakes-game.png` (5 and 6 show Snakes & Ladders)
 
 ## App content (Play Console)
 
 - **App or game:** Game. **Category:** Board. **Tags:** board, multiplayer, offline.
 - **Contact email / website:** your own (the email is shown publicly on the store page).
-- **Contains ads:** Yes (AdMob banners on menu screens).
+- **Contains ads:** Yes (AdMob banners, and interstitials between screens at most every 2 minutes).
 - **Privacy policy URL:** must be a public web page. The text is in `PRIVACY.md`. Add your email where it says `[your-email@example.com]`, then host it (for example on a public GitHub repo or GitHub Pages) and paste the URL.
 - **Ads:** Yes. **In-app purchases:** No. **Government / news / health app:** No.
 - **Content rating (IARC questionnaire):** answer No to violence, blood, sexual content, profanity, drugs, gambling (no real money), user-generated content and location sharing. Expected rating: Everyone / PEGI 3.
