@@ -52,9 +52,9 @@ Play offline with no sign-up. A small banner sits below the screen and an occasi
 ## App content (Play Console)
 
 - **App or game:** Game. **Category:** Board. **Tags:** board, multiplayer, offline.
-- **Contact email / website:** your own (the email is shown publicly on the store page).
+- **Contact email:** vihagamesstore@gmail.com (shown publicly on the store page).
 - **Contains ads:** Yes (AdMob banners, and interstitials between screens at most every 2 minutes).
-- **Privacy policy URL:** must be a public web page. The text is in `PRIVACY.md`. Add your email where it says `[your-email@example.com]`, then host it (for example on a public GitHub repo or GitHub Pages) and paste the URL.
+- **Privacy policy URL:** must be a public web page. The text is in `PRIVACY.md`. The support email is already filled in; host it (for example on a public GitHub repo or GitHub Pages) and paste the URL.
 - **Ads:** Yes. **In-app purchases:** No. **Government / news / health app:** No.
 - **Content rating (IARC questionnaire):** answer No to violence, blood, sexual content, profanity, drugs, gambling (no real money), user-generated content and location sharing. Expected rating: Everyone / PEGI 3.
 - **Target audience:** 13 and over. With ads, a group that includes children under 13 would put the app under Google's Families policy and its certified-ads rules.

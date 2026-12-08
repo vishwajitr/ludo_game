@@ -60,6 +60,6 @@ If the App changes how it handles data, for example by adding online play, this 
 
 ## Contact
 
-For any questions about this policy, email vishwajitrikame@gmail.com.
+For any questions about this policy, email vihagamesstore@gmail.com.
 
 Developer: Vishwajit, Maharashtra, India
