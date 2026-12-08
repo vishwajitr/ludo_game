@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services) // reads app/google-services.json (Firebase project ludo-classic-board-game)
 }
 
 // Release signing comes from a keystore.properties file (see keystore.properties.example). Keep it, and the keystore,
@@ -88,6 +89,8 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.core.ktx)
     implementation(libs.play.services.ads)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics) // starts itself; AdMob ad revenue shows in Firebase via the AdMob link
     implementation(libs.ump)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

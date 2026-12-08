@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "821407341947",
+    "project_id": "ludo-classic-board-game",
+    "storage_bucket": "ludo-classic-board-game.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821407341947:android:142fcf0da5a7a9d10771de",
+        "android_client_info": {
+          "package_name": "com.vishwajitr.ludo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuNgQvMyhp1DAhOTbgBe4va0CoCjiAShc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

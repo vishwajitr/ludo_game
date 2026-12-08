@@ -12,6 +12,9 @@ espresso = "3.7.0"
 ads = "25.5.0"
 ump = "4.0.0"
 
+firebaseBom = "35.2.0"
+googleServices = "4.6.0"
+
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
@@ -31,8 +34,11 @@ espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref =
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "ads" }
 ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
