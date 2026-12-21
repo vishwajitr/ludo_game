@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as UiColor
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -64,7 +65,9 @@ fun BoardCanvas(
     Box(
         modifier.aspectRatio(1f)
             .shadow(20.dp, RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(c.boardFrameTop, c.boardFrameBottom)), RoundedCornerShape(20.dp))
+            .background(lerp(c.boardFrameBottom, UiColor.Black, .45f), RoundedCornerShape(20.dp)) // the board's side edge
+            .padding(bottom = 6.dp)
+            .background(Brush.verticalGradient(listOf(lerp(c.boardFrameTop, UiColor.White, .12f), c.boardFrameBottom)), RoundedCornerShape(20.dp))
             .padding(7.dp)
             .semantics { contentDescription = "Ludo board, ${active.label}'s turn" },
     ) {
@@ -92,26 +95,37 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
         val pal = Ludo.colors
         val u = size.width / BoardGeometry.SIZE
         fun px(p: P) = Offset(p.x * u, p.y * u)
+        val bevel = u * .07f
+        // light falls from the top left: every raised shape gets a light top/left edge and a dark bottom/right edge
+        fun raised(tl: Offset, sz: Size, fill: UiColor) {
+            drawRect(fill, tl, sz)
+            drawRect(lerp(fill, UiColor.White, .45f), tl, Size(sz.width, bevel))
+            drawRect(lerp(fill, UiColor.White, .3f), tl, Size(bevel, sz.height))
+            drawRect(lerp(fill, UiColor.Black, .22f), Offset(tl.x, tl.y + sz.height - bevel), Size(sz.width, bevel))
+            drawRect(lerp(fill, UiColor.Black, .14f), Offset(tl.x + sz.width - bevel, tl.y), Size(bevel, sz.height))
+        }
         fun cell(rc: Pair<Int, Int>, fill: UiColor) {
             val tl = Offset(rc.second * u, rc.first * u)
-            drawRect(fill, tl, Size(u, u))
-            drawRect(pal.boardLine, tl, Size(u, u), style = Stroke(1f))
+            raised(tl + Offset(1f, 1f), Size(u - 2f, u - 2f), fill)
         }
+        drawRect(pal.boardLine, Offset.Zero, size) // grout between the raised squares
 
         for (color in Color.entries) {
             val (r0, c0) = BoardGeometry.yardOrigin(color)
             val tl = Offset(c0 * u, r0 * u)
             drawRect(Brush.linearGradient(listOf(color.ui, color.dark), tl, tl + Offset(6 * u, 6 * u)), tl, Size(6 * u, 6 * u))
+            drawRect(UiColor.White.copy(alpha = .25f), tl, Size(6 * u, u * .12f)) // lit top edge of the raised yard
+            drawRect(UiColor.Black.copy(alpha = .2f), tl + Offset(0f, 6 * u - u * .12f), Size(6 * u, u * .12f))
             // inner panel with a soft inset shadow
             val pTl = Offset((c0 + .96f) * u, (r0 + .96f) * u)
             val pSize = Size(4.08f * u, 4.08f * u)
             val corner = CornerRadius(u * .75f)
-            drawRoundRect(UiColor(0x33000000), pTl - Offset(0f, u * .06f), pSize, corner)
+            drawRoundRect(UiColor(0x66000000), pTl - Offset(0f, u * .1f), pSize, corner)
             drawRoundRect(pal.yardPanel, pTl + Offset(0f, u * .04f), Size(pSize.width, pSize.height - u * .04f), corner)
             repeat(4) {
                 val at = px(BoardGeometry.yardSlot(color, it))
-                drawCircle(color.light, u * .56f, at)
-                drawCircle(UiColor(0x22000000), u * .56f, at, style = Stroke(u * .07f))
+                drawCircle(Brush.verticalGradient(listOf(lerp(color.light, UiColor.Black, .25f), color.light), at.y - u * .56f, at.y + u * .2f), u * .56f, at)
+                drawCircle(Brush.verticalGradient(listOf(UiColor(0x55000000), UiColor.Transparent), at.y - u * .56f, at.y + u * .56f), u * .56f, at, style = Stroke(u * .08f))
             }
             if (colorblind) shape(color, px(P(c0 + 3f, r0 + 3f)), u * .5f, color.ui.copy(alpha = .35f)) // pattern marker in each yard
             if (color == active) // highlight the active player's yard
@@ -139,12 +153,13 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
             Path().apply { moveTo(px(a).x, px(a).y); lineTo(px(b).x, px(b).y); lineTo(c.x, c.y); close() }, color,
         )
         for (color in Color.entries) when (BoardGeometry.seat(color)) {
-            0 -> tri(P(6f, 6f), P(6f, 9f), color.ui)
-            1 -> tri(P(6f, 6f), P(9f, 6f), color.ui)
-            2 -> tri(P(9f, 6f), P(9f, 9f), color.ui)
-            else -> tri(P(6f, 9f), P(9f, 9f), color.ui)
+            0 -> tri(P(6f, 6f), P(6f, 9f), lerp(color.ui, UiColor.White, .08f))
+            1 -> tri(P(6f, 6f), P(9f, 6f), lerp(color.ui, UiColor.White, .2f))
+            2 -> tri(P(9f, 6f), P(9f, 9f), lerp(color.ui, UiColor.Black, .12f))
+            else -> tri(P(6f, 9f), P(9f, 9f), lerp(color.ui, UiColor.Black, .15f))
         }
-        drawCircle(UiColor.White.copy(alpha = .9f), u * .48f, c)
+        drawCircle(UiColor(0x40000000), u * .5f, c + Offset(u * .04f, u * .08f))
+        drawCircle(Brush.radialGradient(listOf(UiColor.White, UiColor(0xFFD9DEEA)), c - Offset(u * .15f, u * .15f), u * .6f), u * .48f, c)
     }
 }
 
