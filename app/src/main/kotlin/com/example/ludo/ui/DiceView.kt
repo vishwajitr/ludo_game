@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,14 +48,22 @@ fun DiceView(value: Int, rolling: Boolean, enabled: Boolean, tint: Color, modifi
             .semantics { contentDescription = label },
     ) {
         val r = CornerRadius(size.width * .22f)
-        val lift = size.height * .08f // the darker band under the face makes it read as a cube
-        drawRoundRect(Ludo.colors.diceSide, cornerRadius = r)
-        drawRoundRect(Brush.verticalGradient(listOf(Color.White, Ludo.colors.diceFace)), size = Size(size.width, size.height - lift), cornerRadius = r)
-        if (enabled) drawRoundRect(tint, size = Size(size.width, size.height - lift), cornerRadius = r, style = Stroke(size.width * .05f))
+        val lift = size.height * .1f // the darker band under the face is the cube's front side
+        val top = Size(size.width, size.height - lift)
+        // soft shadow on the table, then the side, then the lit top face (light from the top left, as on the board)
+        drawRoundRect(Color.Black.copy(alpha = .28f), Offset(size.width * .04f, size.height * .06f), size, r)
+        drawRoundRect(Brush.verticalGradient(listOf(Ludo.colors.diceSide, lerp(Ludo.colors.diceSide, Color.Black, .25f))), cornerRadius = r)
+        drawRoundRect(Brush.linearGradient(listOf(Color.White, Ludo.colors.diceFace), Offset.Zero, Offset(size.width, top.height)), size = top, cornerRadius = r)
+        drawRoundRect(Color.White.copy(alpha = .9f), Offset(size.width * .08f, size.height * .05f), Size(size.width * .84f, size.height * .06f), CornerRadius(size.height * .03f)) // glint on the top edge
+        if (enabled) drawRoundRect(tint, size = top, cornerRadius = r, style = Stroke(size.width * .05f))
         val inset = size.width * .14f
         val cell = (size.width - 2 * inset) / 3f
+        val pr = cell * .23f
         PIPS.getValue(face).forEach { i ->
-            drawCircle(Ludo.colors.dicePip, cell * .22f, Offset(inset + (i % 3 + .5f) * cell, inset * .8f + (i / 3 + .5f) * cell))
+            val c = Offset(inset + (i % 3 + .5f) * cell, inset * .8f + (i / 3 + .5f) * cell)
+            // drilled pip: dark hole, shadowed at the top, a light rim on its lower edge
+            drawCircle(Color.White.copy(alpha = .8f), pr, c + Offset(0f, pr * .18f))
+            drawCircle(Brush.radialGradient(listOf(Ludo.colors.dicePip, lerp(Ludo.colors.dicePip, Color.Black, .5f)), c + Offset(pr * .3f, pr * .4f), pr * 1.3f), pr, c)
         }
     }
 }
