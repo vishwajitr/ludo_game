@@ -5,12 +5,12 @@ private fun GameState.me() = players[current]
 private fun GameState.tokensAt(square: Int, exceptPlayer: Int = -1): List<Pair<Int, Int>> =
     players.flatMapIndexed { pi, p ->
         if (pi == exceptPlayer) emptyList()
-        else p.tokens.withIndex().filter { absSquare(p.color, it.value) == square }.map { pi to it.index }
+        else p.tokens.withIndex().filter { board.square(p.color, it.value) == square }.map { pi to it.index }
     }
 
 private fun GameState.blocked(square: Int): Boolean =
     rules.blockades && players.withIndex().any { (pi, p) ->
-        pi != current && p.tokens.count { absSquare(p.color, it) == square } >= 2
+        pi != current && p.tokens.count { board.square(p.color, it) == square } >= 2
     }
 
 /** Moves the current player may make with the current dice. Empty unless phase is CHOOSING_MOVE. */
@@ -18,19 +18,20 @@ fun legalMoves(s: GameState): List<Move> {
     if (s.phase != Phase.CHOOSING_MOVE) return emptyList()
     val me = s.me()
     val d = s.dice
+    val b = s.board
     val all = me.tokens.withIndex().mapNotNull { (i, pos) ->
         val to = when {
             pos == YARD -> if (d == 6 || s.rules.anyRollToLeave || (d == 1 && s.rules.oneOrSixToLeave)) 0 else return@mapNotNull null
-            pos + d > HOME -> return@mapNotNull null // exact roll needed
+            pos + d > b.home -> return@mapNotNull null // exact roll needed
             else -> pos + d
         }
         // blockades: can't pass or land on an opponent blockade (exiting the yard only needs the start square)
-        val trackSteps = ((if (pos == YARD) 0 else pos + 1)..minOf(to, LAST_TRACK))
-        if (trackSteps.any { q -> s.blocked(absSquare(me.color, q)!!) }) return@mapNotNull null
+        val trackSteps = ((if (pos == YARD) 0 else pos + 1)..minOf(to, b.lastTrack))
+        if (trackSteps.any { q -> s.blocked(b.square(me.color, q)!!) }) return@mapNotNull null
         Move(i, pos, to)
     }.distinctBy { it.from to it.to }
     if (!s.rules.mustCaptureToEnterHome || me.hasCaptured) return all
-    val strict = all.filterNot { it.from <= LAST_TRACK && it.to > LAST_TRACK }
+    val strict = all.filterNot { it.from <= b.lastTrack && it.to > b.lastTrack }
     // ponytail: if the restriction would leave no move at all it is waived, so games can't deadlock
     return strict.ifEmpty { all }
 }
@@ -62,15 +63,15 @@ fun applyMove(s: GameState, move: Move): MoveResult {
     val players = s.players.toMutableList()
     var captured = false
 
-    val sq = absSquare(me.color, m.to)
-    if (sq != null && sq !in SAFE_SQUARES) {
+    val sq = s.board.square(me.color, m.to)
+    if (sq != null && sq !in s.board.safe) {
         for ((pi, ti) in s.tokensAt(sq, exceptPlayer = s.current)) {
             players[pi] = players[pi].copy(tokens = players[pi].tokens.toMutableList().also { it[ti] = YARD })
             events += GameEvent.Captured(s.current, pi, ti, sq)
             captured = true
         }
     }
-    val home = m.to == HOME
+    val home = m.to == s.board.home
     if (home) events += GameEvent.ReachedHome(s.current, m.token)
     players[s.current] = me.copy(
         tokens = me.tokens.toMutableList().also { it[m.token] = m.to },
@@ -79,7 +80,7 @@ fun applyMove(s: GameState, move: Move): MoveResult {
 
     var st = s.copy(players = players, dice = 0)
     var winners = s.winners
-    if (players[s.current].finished) {
+    if (st.finished(s.current)) {
         winners = winners + s.current
         events += GameEvent.PlayerFinished(s.current, winners.size)
     }

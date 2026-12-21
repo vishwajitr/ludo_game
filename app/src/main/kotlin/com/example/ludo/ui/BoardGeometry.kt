@@ -28,7 +28,7 @@ object BoardGeometry {
     )
 
     /** (row, col) of the 52 main-track squares by absolute index. */
-    val track: List<Pair<Int, Int>> = Color.entries.flatMap { c -> armTrack.map { rotCell(it, seat(c)) } }
+    val track: List<Pair<Int, Int>> = Board.CLASSIC.colors.flatMap { c -> armTrack.map { rotCell(it, seat(c)) } }
 
     /** Home-column cells (positions 51..55) for [color]. */
     fun homeColumn(color: Color): List<Pair<Int, Int>> = (1..5).map { rotCell(7 to it, seat(color)) }

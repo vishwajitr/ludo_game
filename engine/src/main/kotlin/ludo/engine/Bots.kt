@@ -15,12 +15,13 @@ fun botFor(d: Difficulty, rnd: Random = Random.Default): Bot = when (d) {
 
 /** Opponent track squares that threaten (reach with a 1..6) the given absolute square. */
 private fun threatened(s: GameState, me: Int, square: Int?): Boolean {
-    if (square == null || square in SAFE_SQUARES) return false
+    val b = s.board
+    if (square == null || square in b.safe) return false
     return s.players.withIndex().any { (pi, p) ->
         pi != me && p.tokens.any { pos ->
-            val a = absSquare(p.color, pos) ?: return@any false
-            val d = (square - a + TRACK_LEN) % TRACK_LEN
-            d in 1..6 && pos + d <= LAST_TRACK
+            val a = b.square(p.color, pos) ?: return@any false
+            val d = (square - a + b.trackLen) % b.trackLen
+            d in 1..6 && pos + d <= b.lastTrack
         }
     }
 }
@@ -32,10 +33,10 @@ object MediumBot : Bot {
         fun score(m: Move): Int {
             val events = applyMove(s, m).events
             val capture = events.any { it is GameEvent.Captured }
-            val home = m.to == HOME
+            val home = m.to == s.board.home
             val leave = m.from == YARD
-            val escape = threatened(s, s.current, absSquare(me.color, m.from)) &&
-                !threatened(s, s.current, absSquare(me.color, m.to))
+            val escape = threatened(s, s.current, s.board.square(me.color, m.from)) &&
+                !threatened(s, s.current, s.board.square(me.color, m.to))
             return (if (capture) 1_000_000 else 0) + (if (home) 100_000 else 0) + (if (leave) 10_000 else 0) +
                 (if (escape) 1_000 else 0) + m.to
         }
@@ -59,12 +60,12 @@ object HardBot : Bot {
         val r = applyMove(s, m)
         var v = (m.to - m.from).toDouble()
         if (m.from == YARD) v += 8
-        if (m.to == HOME) v += 15
+        if (m.to == s.board.home) v += 15
         for (e in r.events) if (e is GameEvent.Captured) v += 6 + 1.5 * (s.players[e.victim].tokens[e.token] + 1)
         if (s.rules.blockades) {
             val color = s.players[me].color
-            val sq = absSquare(color, m.to)
-            if (sq != null && r.state.players[me].tokens.count { absSquare(color, it) == sq } >= 2) v += 4
+            val sq = s.board.square(color, m.to)
+            if (sq != null && r.state.players[me].tokens.count { s.board.square(color, it) == sq } >= 2) v += 4
         }
         // r.state may already belong to the next player; exposure only looks at my tokens
         return v + exposureBefore - exposure(r.state, me)
@@ -84,9 +85,9 @@ object HardBot : Bot {
                 val st = s.copy(current = o, dice = d, phase = Phase.CHOOSING_MOVE, consecutiveSixes = 0)
                 val color = s.players[o].color
                 loss += legalMoves(st).maxOfOrNull { m ->
-                    val sq = absSquare(color, m.to)
-                    if (sq == null || sq in SAFE_SQUARES) 0
-                    else mine.tokens.sumOf { if (absSquare(mine.color, it) == sq) it + 1 else 0 }
+                    val sq = s.board.square(color, m.to)
+                    if (sq == null || sq in s.board.safe) 0
+                    else mine.tokens.sumOf { if (s.board.square(mine.color, it) == sq) it + 1 else 0 }
                 } ?: 0
             }
             total += weight * loss / 6

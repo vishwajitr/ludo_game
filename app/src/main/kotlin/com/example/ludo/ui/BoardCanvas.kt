@@ -40,10 +40,10 @@ import kotlin.math.sin
 
 private data class Tk(val player: Int, val index: Int, val color: Color, val pos: Int, val point: P)
 
-private fun describe(t: Tk, name: String) = "$name token ${t.index + 1}, " + when {
+private fun describe(t: Tk, name: String, board: Board) = "$name token ${t.index + 1}, " + when {
     t.pos == YARD -> "in yard"
-    t.pos == HOME -> "home"
-    t.pos > LAST_TRACK -> "in home column"
+    t.pos == board.home -> "home"
+    t.pos > board.lastTrack -> "in home column"
     else -> "${t.pos} steps from start"
 }
 
@@ -58,12 +58,17 @@ fun BoardCanvas(
     onTokenTap: (Int) -> Unit = {},
 ) {
     val active = state.players[state.current].color
+    val hex = state.board == Board.HEX
+    // board size in cells: the 6-player hexagon is taller than wide
+    val units = if (hex) HexGeometry.W else BoardGeometry.SIZE.toFloat()
     val tokens = state.players.flatMapIndexed { pi, p ->
-        p.tokens.mapIndexed { ti, pos -> Tk(pi, ti, p.color, pos, BoardGeometry.tokenPoint(p.color, pos, ti)) }
+        p.tokens.mapIndexed { ti, pos ->
+            Tk(pi, ti, p.color, pos, if (hex) HexGeometry.tokenPoint(p.color, pos, ti) else BoardGeometry.tokenPoint(p.color, pos, ti))
+        }
     }
     val c = Ludo.colors
     Box(
-        modifier.aspectRatio(1f)
+        modifier.aspectRatio(if (hex) HexGeometry.W / HexGeometry.H else 1f)
             .shadow(20.dp, RoundedCornerShape(20.dp))
             .background(lerp(c.boardFrameBottom, UiColor.Black, .45f), RoundedCornerShape(20.dp)) // the board's side edge
             .padding(bottom = 6.dp)
@@ -71,16 +76,18 @@ fun BoardCanvas(
             .padding(7.dp)
             .semantics { contentDescription = "Ludo board, ${active.label}'s turn" },
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)).background(c.boardCell)) {
-            BoardBackground(Modifier.fillMaxSize().graphicsLayer(), active, colorblind) // static: cached, not redrawn per animation frame
-            TokenLayer(state, tokens, movable, flash, hopMs, colorblind, onTokenTap, Modifier.fillMaxSize())
+        BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)).background(if (hex) UiColor.Transparent else c.boardCell)) {
+            // static: cached, not redrawn per animation frame
+            if (hex) HexBackground(Modifier.fillMaxSize().graphicsLayer(), active, colorblind)
+            else BoardBackground(Modifier.fillMaxSize().graphicsLayer(), active, colorblind)
+            TokenLayer(state, tokens, units, movable, flash, hopMs, colorblind, onTokenTap, Modifier.fillMaxSize())
             // accessibility: one node per token, 48dp focus area, actionable when it can move (touches are handled by the canvas)
-            val u = maxWidth / BoardGeometry.SIZE
+            val u = maxWidth / units
             for (t in tokens) {
                 val canMove = t.player == state.current && t.index in movable
                 Box(
                     Modifier.offset(u * t.point.x - 24.dp, u * t.point.y - 24.dp).size(48.dp).semantics {
-                        contentDescription = describe(t, t.color.label) + if (canMove) ", can move" else ""
+                        contentDescription = describe(t, t.color.label, state.board) + if (canMove) ", can move" else ""
                         if (canMove) onClick("Move") { onTokenTap(t.index); true }
                     },
                 )
@@ -110,7 +117,7 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
         }
         drawRect(pal.boardLine, Offset.Zero, size) // grout between the raised squares
 
-        for (color in Color.entries) {
+        for (color in Board.CLASSIC.colors) {
             val (r0, c0) = BoardGeometry.yardOrigin(color)
             val tl = Offset(c0 * u, r0 * u)
             drawRect(Brush.linearGradient(listOf(color.ui, color.dark), tl, tl + Offset(6 * u, 6 * u)), tl, Size(6 * u, 6 * u))
@@ -133,11 +140,11 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
         }
 
         BoardGeometry.track.forEachIndexed { abs, rc ->
-            val startOf = Color.entries.firstOrNull { it.start == abs }
+            val startOf = Board.CLASSIC.colors.firstOrNull { it.start == abs }
             cell(rc, startOf?.ui ?: pal.boardCell)
             if (abs in SAFE_SQUARES && startOf == null) star(px(P(rc.second + .5f, rc.first + .5f)), u * .36f, pal.star)
         }
-        for (color in Color.entries) {
+        for (color in Board.CLASSIC.colors) {
             BoardGeometry.homeColumn(color).forEach { cell(it, color.ui) }
             // arrow outside the home column, pointing into it
             val a = BoardGeometry.arrowCell(color)
@@ -152,7 +159,7 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
         fun tri(a: P, b: P, color: UiColor) = drawPath(
             Path().apply { moveTo(px(a).x, px(a).y); lineTo(px(b).x, px(b).y); lineTo(c.x, c.y); close() }, color,
         )
-        for (color in Color.entries) when (BoardGeometry.seat(color)) {
+        for (color in Board.CLASSIC.colors) when (BoardGeometry.seat(color)) {
             0 -> tri(P(6f, 6f), P(6f, 9f), lerp(color.ui, UiColor.White, .08f))
             1 -> tri(P(6f, 6f), P(9f, 6f), lerp(color.ui, UiColor.White, .2f))
             2 -> tri(P(9f, 6f), P(9f, 9f), lerp(color.ui, UiColor.Black, .12f))
@@ -165,7 +172,7 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
 
 @Composable
 private fun TokenLayer(
-    state: GameState, tokens: List<Tk>, movable: Set<Int>, flash: Set<Pair<Int, Int>>,
+    state: GameState, tokens: List<Tk>, units: Float, movable: Set<Int>, flash: Set<Pair<Int, Int>>,
     hopMs: Int, colorblind: Boolean, onTokenTap: (Int) -> Unit, modifier: Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -180,14 +187,14 @@ private fun TokenLayer(
     Canvas(
         modifier.pointerInput(tokens, movable) {
             detectTapGestures { tap ->
-                val u = size.width / BoardGeometry.SIZE
+                val u = size.width / units
                 tokens.filter { it.player == state.current && it.index in movable }
                     .map { it to hypot(tap.x - it.point.x * u, tap.y - it.point.y * u) }
                     .minByOrNull { it.second }?.takeIf { it.second < u * .9f }?.let { onTokenTap(it.first.index) }
             }
         },
     ) {
-        val u = size.width / BoardGeometry.SIZE
+        val u = size.width / units
         // draw back to front so nearer (lower) tokens overlap the ones behind them
         groups.sortedBy { anim[it.first()].value.y }.forEach { group ->
             group.forEachIndexed { i, ti ->
@@ -244,13 +251,15 @@ private fun DrawScope.token(color: Color, at: Offset, u: Float, colorblind: Bool
     }
 }
 
-/** Colorblind mode: circle (red), square (green), triangle (yellow), diamond (blue). Otherwise always a circle. */
-private fun DrawScope.shape(color: Color, at: Offset, r: Float, fill: UiColor) {
+/** Colorblind mode: circle (red), square (green), triangle (yellow), diamond (blue), hexagon (purple), down triangle (orange). Otherwise always a circle. */
+internal fun DrawScope.shape(color: Color, at: Offset, r: Float, fill: UiColor) {
     when (color) {
         Color.RED -> drawCircle(fill, r, at)
         Color.GREEN -> drawRect(fill, at - Offset(r * .85f, r * .85f), Size(r * 1.7f, r * 1.7f))
         Color.YELLOW -> drawPath(poly(at, r, 3, -PI / 2), fill)
         Color.BLUE -> drawPath(poly(at, r, 4, -PI / 2), fill)
+        Color.PURPLE -> drawPath(poly(at, r, 6, 0.0), fill)
+        Color.ORANGE -> drawPath(poly(at, r, 3, PI / 2), fill)
     }
 }
 
@@ -264,7 +273,7 @@ private fun poly(at: Offset, r: Float, n: Int, start: Double) = Path().apply {
 }
 
 /** Hollow safe-square star: an outline only. */
-private fun DrawScope.star(at: Offset, r: Float, color: UiColor) {
+internal fun DrawScope.star(at: Offset, r: Float, color: UiColor) {
     val path = Path()
     for (i in 0 until 10) {
         val rad = if (i % 2 == 0) r else r * .45f

@@ -46,7 +46,7 @@ object HistoryCodec {
             GameRecord(time.toLong(), players.split("/").map { f ->
                 val (n, b, r) = f.split(":")
                 RecordPlayer(dec(n), if (b == "-") null else Difficulty.valueOf(b), r.toInt())
-            }.also { require(it.size in 2..4) })
+            }.also { require(it.size in 2..6) })
         }.getOrNull()
     }
 }

@@ -33,15 +33,17 @@ object SaveCodec {
         val rules = Rules(p[1][0] == '1', p[1][1] == '1', p[1][2] == '1', p[1][3] == '1', p[1].getOrNull(4) == '1')
         val players = p[7].split("/").map { f ->
             val (c, t, cap) = f.split(":")
-            Player(Color.valueOf(c), t.split(",").map { it.toInt() }.also { tk -> require(tk.size == 4 && tk.all { it in YARD..HOME }) }, cap == "1")
+            Player(Color.valueOf(c), t.split(",").map { it.toInt() }, cap == "1")
         }
+        val board = Board.forPlayers(players.size)
+        require(players.all { pl -> pl.color in board.colors && pl.tokens.size == 4 && pl.tokens.all { it in YARD..board.home } })
         val seats = p[8].split("/").map { f ->
             val (n, b) = f.split(":")
             Seat(dec(n), if (b == "-") null else Difficulty.valueOf(b))
         }
         val winners = p[6].split(",").filter { it.isNotEmpty() }.map { it.toInt() }
         val state = GameState(players, p[2].toInt(), p[3].toInt(), p[4].toInt(), Phase.valueOf(p[5]), winners, rules)
-        require(players.size in 2..4 && seats.size == players.size && state.current in players.indices && winners.all { it in players.indices })
+        require((players.size in 2..4 || players.size == 6) && seats.size == players.size && state.current in players.indices && winners.all { it in players.indices })
         // Saves are only written between turns, so anything else is corrupt or tampered with. Without these checks a
         // state with every player "finished" would make the turn rotation loop forever.
         require(state.phase == Phase.ROLLING && state.dice == 0 && state.consecutiveSixes in 0..2)

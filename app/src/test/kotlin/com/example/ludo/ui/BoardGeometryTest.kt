@@ -24,7 +24,7 @@ class BoardGeometryTest {
     }
 
     @Test fun `home column continues from the last track square`() {
-        for (c in Color.entries) {
+        for (c in Board.CLASSIC.colors) {
             val (r1, c1) = track[(c.start + LAST_TRACK) % 52]; val (r2, c2) = BoardGeometry.homeColumn(c).first()
             assertEquals(1, abs(r1 - r2) + abs(c1 - c2))
             assertTrue(BoardGeometry.homeColumn(c).none { it in track })

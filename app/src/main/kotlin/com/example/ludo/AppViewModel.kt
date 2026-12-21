@@ -23,7 +23,7 @@ sealed interface Screen {
 
 data class SetupConfig(
     val count: Int = 2,
-    val seats: List<Seat> = listOf(Seat("Player 1"), Seat("Computer", Difficulty.MEDIUM), Seat("Player 3"), Seat("Player 4")),
+    val seats: List<Seat> = listOf(Seat("Player 1"), Seat("Computer", Difficulty.MEDIUM), Seat("Player 3"), Seat("Player 4"), Seat("Player 5"), Seat("Player 6")),
     val rules: Rules = Rules(anyRollToLeave = true),
 )
 

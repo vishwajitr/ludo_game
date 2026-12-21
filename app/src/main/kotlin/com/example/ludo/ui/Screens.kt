@@ -70,7 +70,7 @@ fun HomeScreen(canContinue: Boolean, onContinue: () -> Unit, onNew: () -> Unit, 
             LogoMark()
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("LUDO", style = MaterialTheme.typography.displayLarge, color = c.text)
-                Text("The classic race home, for 2–4 players", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+                Text("The classic race home, for 2–6 players", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
             }
         }
         Spacer(Modifier.height(36.dp))

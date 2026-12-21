@@ -8,7 +8,7 @@ import ludo.engine.Color
 
 enum class Sfx { ROLL, STEP, CAPTURE, HOME, WIN }
 
-private val PITCH = mapOf(Color.RED to 1f, Color.GREEN to 1.26f, Color.YELLOW to .8f, Color.BLUE to 1.5f)
+private val PITCH = mapOf(Color.RED to 1f, Color.GREEN to 1.26f, Color.YELLOW to .8f, Color.BLUE to 1.5f, Color.PURPLE to 1.12f, Color.ORANGE to .9f)
 
 class SoundFx(context: Context) {
     var enabled = true

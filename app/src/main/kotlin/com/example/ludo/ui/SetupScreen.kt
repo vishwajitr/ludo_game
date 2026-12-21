@@ -48,7 +48,7 @@ fun SetupScreen(cfg: SetupConfig, onChange: (SetupConfig) -> Unit, onStart: () -
             ScreenHeader("New game", onBack, "Choose who plays")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Players", Modifier.padding(start = 4.dp))
-                Segmented(listOf("2" to 2, "3" to 3, "4" to 4), cfg.count) { onChange(cfg.copy(count = it)) }
+                Segmented(listOf("2" to 2, "3" to 3, "4" to 4, "6" to 6), cfg.count) { onChange(cfg.copy(count = it)) }
             }
             for (i in 0 until cfg.count) {
                 val seat = cfg.seats[i]

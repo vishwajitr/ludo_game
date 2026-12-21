@@ -51,6 +51,8 @@ data class LudoPalette(
     val green: Color,
     val yellow: Color,
     val blue: Color,
+    val purple: Color,        // 6-player board only
+    val orange: Color,
     // board
     val boardCell: Color,
     val boardLine: Color,
@@ -85,6 +87,8 @@ val MidnightRoyal = LudoPalette(
     green = Color(0xFF2EB872),
     yellow = Color(0xFFFFC53D),
     blue = Color(0xFF3E8BFF),
+    purple = Color(0xFFA463F2),
+    orange = Color(0xFFF7782F),
     boardCell = Color(0xFFF7F8FC),
     boardLine = Color(0xFFCBD1E4),
     boardFrameTop = Color(0xFF2A3A70),
@@ -161,6 +165,8 @@ val PlayerColor.ui: Color get() = when (this) {
     PlayerColor.GREEN -> Ludo.colors.green
     PlayerColor.YELLOW -> Ludo.colors.yellow
     PlayerColor.BLUE -> Ludo.colors.blue
+    PlayerColor.PURPLE -> Ludo.colors.purple
+    PlayerColor.ORANGE -> Ludo.colors.orange
 }
 /** Highlight shade (token gloss, yard slots). */
 val PlayerColor.light: Color get() = lerp(ui, Color.White, .5f)

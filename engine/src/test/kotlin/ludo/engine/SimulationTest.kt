@@ -24,17 +24,17 @@ private fun assertValid(s: GameState) {
     val onTrack = HashMap<Int, MutableSet<Color>>()
     s.players.forEach { p ->
         p.tokens.forEach { t ->
-            assertTrue(t in YARD..HOME)
-            absSquare(p.color, t)?.let { onTrack.getOrPut(it) { mutableSetOf() }.add(p.color) }
+            assertTrue(t in YARD..s.board.home)
+            s.board.square(p.color, t)?.let { onTrack.getOrPut(it) { mutableSetOf() }.add(p.color) }
         }
     }
-    onTrack.forEach { (sq, colors) -> assertTrue(sq in SAFE_SQUARES || colors.size == 1, "mixed colors on square $sq") }
+    onTrack.forEach { (sq, colors) -> assertTrue(sq in s.board.safe || colors.size == 1, "mixed colors on square $sq") }
     assertEquals(s.winners.size, s.winners.distinct().size)
 }
 
 class SimulationTest {
     @Test fun `bot games finish with a full ranking`() {
-        for (n in 2..4) for (seed in 1L..20L) {
+        for (n in listOf(2, 3, 4, 6)) for (seed in 1L..20L) {
             val s = simulate(seed, n, Rules())
             assertEquals((0 until n).toSet(), s.winners.toSet())
             assertEquals(n, s.winners.size)
@@ -45,7 +45,7 @@ class SimulationTest {
         val r = Random(42)
         repeat(1000) { i ->
             val rules = Rules(r.nextBoolean(), r.nextBoolean(), r.nextBoolean(), r.nextBoolean())
-            val n = 2 + r.nextInt(3)
+            val n = listOf(2, 3, 4, 6)[r.nextInt(4)]
             val s = simulate(i.toLong(), n, rules)
             assertEquals(n, s.winners.size, "seed $i rules $rules")
         }
