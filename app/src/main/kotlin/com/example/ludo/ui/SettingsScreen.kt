@@ -16,7 +16,11 @@ fun SettingsScreen(s: Settings, update: ((Settings) -> Settings) -> Unit, onAdPr
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ScreenHeader("Settings", onBack)
+            ScreenHeader("House Rules & Settings", onBack)
+            Section("House rules") {
+                HouseRules(s.rules) { v -> update { it.copy(rules = v) } }
+                Text("Applies to the next game you start.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = Ludo.colors.textMuted)
+            }
             Section("Sound & feel") {
                 SwitchRow("Sound effects", s.sound) { v -> update { it.copy(sound = v) } }
                 SwitchRow("Music", s.music) { v -> update { it.copy(music = v) } }
@@ -24,7 +28,7 @@ fun SettingsScreen(s: Settings, update: ((Settings) -> Settings) -> Unit, onAdPr
             }
             Section("Gameplay") {
                 SwitchRow("Auto-move", s.autoMove, "Play automatically when only one move is possible") { v -> update { it.copy(autoMove = v) } }
-                Text("Animation speed", Modifier.padding(top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = Ludo.colors.text)
+                Text("Animation speed", Modifier.padding(top = 8.dp, bottom = 8.dp), style = display(16, Ludo.colors.text))
                 Segmented(listOf("1x" to 1, "2x" to 2), s.animSpeed, Modifier.padding(bottom = 8.dp)) { v -> update { it.copy(animSpeed = v) } }
             }
             Section("Appearance") {
@@ -32,10 +36,6 @@ fun SettingsScreen(s: Settings, update: ((Settings) -> Settings) -> Unit, onAdPr
             }
             if (onAdPrivacy != null) Section("Privacy") {
                 TextButton(onAdPrivacy, Modifier.heightIn(min = 48.dp)) { Text("Ad privacy settings", color = Ludo.colors.accent) }
-            }
-            Section("Default house rules") {
-                HouseRules(s.rules) { v -> update { it.copy(rules = v) } }
-                Text("Applies to the next game you start.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = Ludo.colors.textMuted)
             }
         }
     }

@@ -45,21 +45,19 @@ fun SetupScreen(cfg: SetupConfig, onChange: (SetupConfig) -> Unit, onStart: () -
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.screenPadding, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ScreenHeader("New game", onBack, "Choose who plays")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Players", Modifier.padding(start = 4.dp))
-                Segmented(listOf("2" to 2, "3" to 3, "4" to 4, "6" to 6), cfg.count) { onChange(cfg.copy(count = it)) }
+            ScreenHeader("Game Setup", onBack)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Players")
+                Segmented(listOf("2 Players" to 2, "3 Players" to 3, "4 Players" to 4, "6 Players" to 6), cfg.count, height = 56.dp) { onChange(cfg.copy(count = it)) }
             }
+            SectionLabel("Seats")
             for (i in 0 until cfg.count) {
                 val seat = cfg.seats[i]
                 fun set(s: Seat) = onChange(cfg.copy(seats = cfg.seats.toMutableList().also { it[i] = s }))
                 val c = colors[i]
                 Column(Modifier.fillMaxWidth().card().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(46.dp).border(2.dp, c.ui, CircleShape).padding(4.dp).background(c.ui, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) { Text("${i + 1}", style = MaterialTheme.typography.titleLarge, color = c.on) }
+                        Avatar(avatarFor(i, seat.bot != null), c.ui, 52.dp, contentDescription = "${c.label} seat")
                         Spacer(Modifier.width(12.dp))
                         OutlinedTextField(
                             seat.name, { set(seat.copy(name = it.take(12))) }, Modifier.weight(1f),
@@ -86,7 +84,7 @@ fun SetupScreen(cfg: SetupConfig, onChange: (SetupConfig) -> Unit, onStart: () -
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("House rules", style = MaterialTheme.typography.titleMedium, color = pal.text)
+                        Text("House rules", style = display(17, pal.text))
                         val on = with(cfg.rules) { listOf(anyRollToLeave, blockades, mustCaptureToEnterHome, startWithOneOut, oneOrSixToLeave).count { it } }
                         Text(if (on == 0) "Classic rules" else "$on enabled", style = MaterialTheme.typography.bodySmall, color = pal.textMuted)
                     }
@@ -98,8 +96,8 @@ fun SetupScreen(cfg: SetupConfig, onChange: (SetupConfig) -> Unit, onStart: () -
             }
         }
         // the main action stays visible below the scrolling content
-        Box(Modifier.fillMaxWidth().background(pal.surface).padding(horizontal = Dimens.screenPadding, vertical = 12.dp)) {
-            PrimaryButton("Start game", onStart, icon = LudoIcons.Play)
+        Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 14.dp)) {
+            PrimaryButton("Start Game", onStart, icon = LudoIcons.Play)
         }
     }
 }

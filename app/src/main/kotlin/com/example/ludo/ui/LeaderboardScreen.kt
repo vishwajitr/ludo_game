@@ -10,6 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import ludo.engine.*
 import java.text.DateFormat
@@ -39,25 +41,25 @@ fun LeaderboardScreen(records: List<GameRecord>, onClear: () -> Unit, subtitle: 
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ScreenHeader("Leaderboard", onBack, "$subtitle games on this device")
+            ScreenHeader("Local Leaderboard", onBack, "$subtitle games on this device")
             if (records.isEmpty()) {
                 Section("No games yet") { Text("Finish a game and the results will show up here.", Modifier.padding(vertical = 8.dp), color = Ludo.colors.textMuted) }
             } else {
                 Section("Standings") {
                     SwitchRow("Include bots", includeBots) { includeBots = it }
                     if (stats.isEmpty()) Text("No human players yet.", Modifier.padding(bottom = 8.dp), color = Ludo.colors.textMuted)
-                    stats.forEachIndexed { i, s ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val medal = listOf(Ludo.colors.accent, Ludo.colors.silver, Ludo.colors.bronze).getOrNull(i)
-                            Box(Modifier.size(32.dp).background(medal ?: Ludo.colors.raised, CircleShape), contentAlignment = Alignment.Center) {
-                                Text("${i + 1}", style = MaterialTheme.typography.titleSmall, color = if (medal != null) Ludo.colors.onMedal else Ludo.colors.text)
-                            }
+                    if (stats.isNotEmpty()) Podium(stats.take(3), botLevels)
+                    stats.drop(3).forEachIndexed { k, s ->
+                        val i = k + 3
+                        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${i + 1}", Modifier.width(28.dp), style = display(17, Ludo.colors.text))
+                            Avatar(avatarOf(s), Ludo.colors.roundRim, 42.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(label(s.name, s.bot, botLevels), style = MaterialTheme.typography.titleSmall, color = Ludo.colors.text)
-                                Text("${s.games} games · ${s.winPercent}% wins", style = MaterialTheme.typography.bodySmall, color = Ludo.colors.textMuted)
+                                Text(label(s.name, s.bot, botLevels), style = display(16, Ludo.colors.text), maxLines = 1)
+                                Text("${s.winPercent}% wins", style = MaterialTheme.typography.bodySmall, color = Ludo.colors.textMuted)
                             }
-                            Text("${s.wins} wins", style = MaterialTheme.typography.titleMedium, color = Ludo.colors.accent)
+                            Text("${s.wins} Wins • ${s.games} Games", style = display(14, Ludo.colors.textMuted))
                         }
                     }
                 }
@@ -71,6 +73,41 @@ fun LeaderboardScreen(records: List<GameRecord>, onClear: () -> Unit, subtitle: 
                     }
                 }
                 TextButton({ confirmClear = true }, Modifier.heightIn(min = 48.dp)) { Text("Clear history", color = Ludo.colors.red) }
+            }
+        }
+    }
+}
+
+private fun avatarOf(s: PlayerStats) = avatarFor(Math.floorMod(s.name.lowercase().hashCode(), 5) + 1, s.bot != null)
+
+/** The top three on blocks of silver, gold and bronze, winner in the middle, as in the design. */
+@Composable
+private fun Podium(top: List<PlayerStats>, botLevels: Boolean) {
+    val c = Ludo.colors
+    val order = listOfNotNull(top.getOrNull(1)?.let { 1 to it }, top.getOrNull(0)?.let { 0 to it }, top.getOrNull(2)?.let { 2 to it })
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+        order.forEach { (rank, s) ->
+            val (top, bottom) = when (rank) {
+                0 -> androidx.compose.ui.graphics.Color(0xFFFFE07A) to androidx.compose.ui.graphics.Color(0xFFE8A800)
+                1 -> androidx.compose.ui.graphics.Color(0xFFEEF1F8) to androidx.compose.ui.graphics.Color(0xFFB5BDD2)
+                else -> androidx.compose.ui.graphics.Color(0xFFF0B27A) to androidx.compose.ui.graphics.Color(0xFFC0753A)
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (rank == 0) Icon(LudoIcons.Crown, null, Modifier.size(28.dp), tint = c.accent)
+                Avatar(avatarOf(s), if (rank == 0) c.accent else top, if (rank == 0) 76.dp else 62.dp)
+                Column(
+                    Modifier.offset(y = (-10).dp).fillMaxWidth().height(listOf(150, 116, 96)[rank].dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom))),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.padding(top = 4.dp).size(30.dp).background(bottom, CircleShape).border(2.dp, androidx.compose.ui.graphics.Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                        Text("${rank + 1}", style = display(16, androidx.compose.ui.graphics.Color.White))
+                    }
+                    Text(s.name, Modifier.padding(horizontal = 4.dp), style = display(16, c.onMedal), maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(if (s.wins == 1) "1 Win" else "${s.wins} Wins", style = display(13, c.onMedal.copy(alpha = .75f)))
+                }
             }
         }
     }

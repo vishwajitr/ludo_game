@@ -69,11 +69,13 @@ fun BoardCanvas(
     val c = Ludo.colors
     Box(
         modifier.aspectRatio(if (hex) HexGeometry.W / HexGeometry.H else 1f)
-            .shadow(20.dp, RoundedCornerShape(20.dp))
-            .background(lerp(c.boardFrameBottom, UiColor.Black, .45f), RoundedCornerShape(20.dp)) // the board's side edge
-            .padding(bottom = 6.dp)
-            .background(Brush.verticalGradient(listOf(lerp(c.boardFrameTop, UiColor.White, .12f), c.boardFrameBottom)), RoundedCornerShape(20.dp))
-            .padding(7.dp)
+            // the square board gets a rounded blue frame here; the hexagon draws its own hex-shaped frame
+            .then(if (hex) Modifier else Modifier
+                .shadow(20.dp, RoundedCornerShape(20.dp))
+                .background(lerp(c.boardFrameBottom, UiColor.Black, .45f), RoundedCornerShape(20.dp)) // the board's side edge
+                .padding(bottom = 6.dp)
+                .background(Brush.verticalGradient(listOf(lerp(c.boardFrameTop, UiColor.White, .12f), c.boardFrameBottom)), RoundedCornerShape(20.dp))
+                .padding(7.dp))
             .semantics { contentDescription = "Ludo board, ${active.label}'s turn" },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)).background(if (hex) UiColor.Transparent else c.boardCell)) {
@@ -120,20 +122,15 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
         for (color in Board.CLASSIC.colors) {
             val (r0, c0) = BoardGeometry.yardOrigin(color)
             val tl = Offset(c0 * u, r0 * u)
-            drawRect(Brush.linearGradient(listOf(color.ui, color.dark), tl, tl + Offset(6 * u, 6 * u)), tl, Size(6 * u, 6 * u))
+            drawRect(Brush.verticalGradient(listOf(lerp(color.ui, UiColor.White, .3f), color.ui), tl.y, tl.y + 6 * u), tl, Size(6 * u, 6 * u))
             drawRect(UiColor.White.copy(alpha = .25f), tl, Size(6 * u, u * .12f)) // lit top edge of the raised yard
             drawRect(UiColor.Black.copy(alpha = .2f), tl + Offset(0f, 6 * u - u * .12f), Size(6 * u, u * .12f))
             // inner panel with a soft inset shadow
             val pTl = Offset((c0 + .96f) * u, (r0 + .96f) * u)
             val pSize = Size(4.08f * u, 4.08f * u)
             val corner = CornerRadius(u * .75f)
-            drawRoundRect(UiColor(0x66000000), pTl - Offset(0f, u * .1f), pSize, corner)
-            drawRoundRect(pal.yardPanel, pTl + Offset(0f, u * .04f), Size(pSize.width, pSize.height - u * .04f), corner)
-            repeat(4) {
-                val at = px(BoardGeometry.yardSlot(color, it))
-                drawCircle(Brush.verticalGradient(listOf(lerp(color.light, UiColor.Black, .25f), color.light), at.y - u * .56f, at.y + u * .2f), u * .56f, at)
-                drawCircle(Brush.verticalGradient(listOf(UiColor(0x55000000), UiColor.Transparent), at.y - u * .56f, at.y + u * .56f), u * .56f, at, style = Stroke(u * .08f))
-            }
+            yardTray(color, pTl, pSize, corner, u)
+            repeat(4) { yardCup(color, px(BoardGeometry.yardSlot(color, it)), u) }
             if (colorblind) shape(color, px(P(c0 + 3f, r0 + 3f)), u * .5f, color.ui.copy(alpha = .35f)) // pattern marker in each yard
             if (color == active) // highlight the active player's yard
                 drawRect(pal.accent, tl + Offset(u * .1f, u * .1f), Size(5.8f * u, 5.8f * u), style = Stroke(u * .2f))
@@ -284,3 +281,18 @@ internal fun DrawScope.star(at: Offset, r: Float, color: UiColor) {
     path.close()
     drawPath(path, color, style = Stroke(r * .14f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
 }
+
+/** The design's sunken tray: a light rim around a colored floor, shadowed along its top edge. */
+internal fun DrawScope.yardTray(color: Color, tl: Offset, size: Size, corner: CornerRadius, u: Float) {
+    drawRoundRect(lerp(color.ui, UiColor.White, .35f), tl, size, corner)
+    val o = u * .16f
+    val inTl = tl + Offset(o, o)
+    val inSize = Size(size.width - 2 * o, size.height - 2 * o)
+    val inCorner = CornerRadius((corner.x - o).coerceAtLeast(0f))
+    drawRoundRect(color.ui, inTl, inSize, inCorner)
+    drawRoundRect(Brush.verticalGradient(listOf(UiColor(0x66000000), UiColor.Transparent), inTl.y, inTl.y + u * .55f), inTl, inSize, inCorner)
+}
+
+/** A shallow spot on the tray floor where a token waits. */
+internal fun DrawScope.yardCup(color: Color, at: Offset, u: Float) =
+    drawCircle(Brush.verticalGradient(listOf(lerp(color.ui, UiColor.Black, .3f), lerp(color.ui, UiColor.Black, .1f)), at.y - u * .5f, at.y + u * .5f), u * .5f, at)

@@ -30,6 +30,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ludo.engine.Color
+import androidx.compose.ui.graphics.Color as UiColor
+import androidx.compose.ui.res.painterResource
+import com.example.ludo.R
 import ludo.engine.Seat
 import kotlin.math.sin
 import kotlin.random.Random
@@ -61,61 +64,109 @@ fun LogoMark(modifier: Modifier = Modifier, dim: androidx.compose.ui.unit.Dp = 1
 }
 
 @Composable
-fun HomeScreen(canContinue: Boolean, onContinue: () -> Unit, onNew: () -> Unit, onSnakes: () -> Unit, onHowTo: () -> Unit, onLeaderboard: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(canContinue: Boolean, onContinue: () -> Unit, onNew: () -> Unit, onSix: () -> Unit, onSnakes: () -> Unit, onHowTo: () -> Unit, onLeaderboard: () -> Unit, onSettings: () -> Unit) {
     val c = Ludo.colors
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { IconSquare(LudoIcons.Settings, "Settings", onSettings) }
-        Spacer(Modifier.height(24.dp))
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            LogoMark()
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("LUDO", style = MaterialTheme.typography.displayLarge, color = c.text)
-                Text("The classic race home, for 2–6 players", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
-            }
-        }
-        Spacer(Modifier.height(36.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (canContinue) ContinueCard(onContinue)
-            PrimaryButton("New game", onNew, icon = LudoIcons.Play)
-            SecondaryButton("Snakes & Ladders", onSnakes)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MenuTile("Leaderboard", LudoIcons.Trophy, c.accent, onLeaderboard, Modifier.weight(1f))
-                MenuTile("How to play", LudoIcons.Book, Color.BLUE.light, onHowTo, Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContinueCard(onClick: () -> Unit) {
-    val c = Ludo.colors
-    Row(
-        Modifier.fillMaxWidth().card(LudoShapes.medium).clickable(role = Role.Button, onClick = onClick).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.size(48.dp).background(c.raised, LudoShapes.iconButton).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(listOf(Color.BLUE, Color.RED), listOf(Color.YELLOW, Color.GREEN)).forEach { row ->
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(it.ui, CircleShape)) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(LudoIcons.Crown, null, Modifier.size(18.dp), tint = c.accent)
+            Spacer(Modifier.width(6.dp))
+            Text("VIHAGAMES", Modifier.weight(1f), style = display(14, c.text))
+            IconSquare(LudoIcons.Settings, "Settings", onSettings)
+        }
+        androidx.compose.foundation.Image(
+            painterResource(R.drawable.art_logo_home), "Ludo Classic, board game",
+            Modifier.widthIn(max = 320.dp).fillMaxWidth(.82f).aspectRatio(600f / 423f),
+        )
+        androidx.compose.foundation.Image(painterResource(R.drawable.art_home_board), null, Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(560f / 269f))
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton("Play", onNew, Modifier.widthIn(max = 290.dp), icon = LudoIcons.Play, height = 72.dp)
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HomeCard("Snakes &\nLadders", UiColor(0xFFA65CF0), UiColor(0xFF6A2BC4), UiColor(0xFFC99BFF), onSnakes, Modifier.weight(1f)) {
+                androidx.compose.foundation.Image(painterResource(R.drawable.art_ic_snake), null, Modifier.size(56.dp, 62.dp).clip(RoundedCornerShape(12.dp)))
+            }
+            if (canContinue) HomeCard("Continue\nGame", UiColor(0xFF3D7BFF), UiColor(0xFF1F45C4), UiColor(0xFF8FB0FF), onContinue, Modifier.weight(1f)) {
+                androidx.compose.foundation.Image(painterResource(R.drawable.art_ic_continue), null, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
+            } else HomeCard("How to\nPlay", UiColor(0xFF3D7BFF), UiColor(0xFF1F45C4), UiColor(0xFF8FB0FF), onHowTo, Modifier.weight(1f)) {
+                Box(Modifier.size(56.dp).background(UiColor(0xFF1A3AA8), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Icon(LudoIcons.Book, null, Modifier.size(30.dp), tint = c.accentLight)
                 }
             }
         }
-        Column(Modifier.weight(1f)) {
-            Text("Continue game", style = MaterialTheme.typography.titleMedium, color = c.text)
-            Text("Pick up where you left off", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        Spacer(Modifier.height(12.dp))
+        HomeCard("Ludo for 6", UiColor(0xFFFF9A3D), UiColor(0xFFE0560A), UiColor(0xFFFFC58A), onSix, Modifier.fillMaxWidth(), height = 64.dp, sub = "5–6 players") { SixMark() }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.width(240.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(UiColor(0x8C0A0C32))
+                    .clickable(role = Role.Button, onClick = onLeaderboard).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(LudoIcons.Trophy, null, Modifier.size(22.dp), tint = c.accent)
+                Text("Local Leaderboard", Modifier.weight(1f), style = display(16, c.text))
+                Icon(LudoIcons.Chevron, null, Modifier.size(18.dp), tint = c.text)
+            }
+            if (canContinue) IconSquare(LudoIcons.Book, "How to play", onHowTo)
         }
-        Icon(LudoIcons.Chevron, null, Modifier.size(20.dp), tint = c.textMuted)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(LudoIcons.Crown, null, Modifier.size(16.dp), tint = c.accent)
+            Spacer(Modifier.width(6.dp))
+            Text("VIHAGAMES", style = display(13, c.textMuted))
+        }
     }
 }
 
+/** A colored menu card from the design: picture, two-line label and a small yellow arrow badge. */
 @Composable
-private fun MenuTile(label: String, icon: ImageVector, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit, modifier: Modifier) {
-    Column(
-        modifier.height(92.dp).card(LudoShapes.medium).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+private fun HomeCard(
+    label: String, top: UiColor, bottom: UiColor, rim: UiColor, onClick: () -> Unit, modifier: Modifier,
+    height: androidx.compose.ui.unit.Dp = 80.dp, sub: String? = null, picture: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier.height(height).lip(shape, androidx.compose.ui.graphics.lerp(bottom, UiColor.Black, .45f), 5.dp).clip(shape)
+            .background(Brush.verticalGradient(listOf(top, bottom))).border(2.dp, rim, shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp),
     ) {
-        Icon(icon, null, Modifier.size(24.dp), tint = tint)
-        Text(label, style = MaterialTheme.typography.titleSmall, color = Ludo.colors.text)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            picture()
+            Text(label, style = display(17, UiColor.White))
+            if (sub != null) Text(sub, style = display(13, UiColor.White.copy(alpha = .85f)))
+        }
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(bottom = 8.dp).size(22.dp).lip(CircleShape, Ludo.colors.accentLip, 2.dp)
+                .background(Ludo.colors.accent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(LudoIcons.Chevron, null, Modifier.size(14.dp), tint = Ludo.colors.onAccent) }
+    }
+}
+
+/** Six player colors around a hexagon: the "Ludo for 6" picture. */
+@Composable
+private fun SixMark() {
+    Canvas(Modifier.size(44.dp)) {
+        val r = size.minDimension / 2
+        val ctr = Offset(r, r)
+        val hexPath = androidx.compose.ui.graphics.Path().apply {
+            for (k in 0 until 6) {
+                val a = Math.toRadians(-90.0 + 60 * k)
+                val p = Offset(ctr.x + r * .92f * kotlin.math.cos(a).toFloat(), ctr.y + r * .92f * kotlin.math.sin(a).toFloat())
+                if (k == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+            }
+            close()
+        }
+        drawPath(hexPath, androidx.compose.ui.graphics.Color(0xFF1C2C88))
+        drawPath(hexPath, Ludo.colors.accentLight, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        Color.entries.forEachIndexed { k, col ->
+            val a = Math.toRadians(-60.0 + 60 * k)
+            val p = Offset(ctr.x + r * .58f * kotlin.math.cos(a).toFloat(), ctr.y + r * .58f * kotlin.math.sin(a).toFloat())
+            drawCircle(androidx.compose.ui.graphics.Color.White, r * .27f, p)
+            drawCircle(col.ui, r * .21f, p)
+        }
     }
 }
 

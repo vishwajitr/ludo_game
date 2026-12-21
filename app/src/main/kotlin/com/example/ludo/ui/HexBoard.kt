@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -103,22 +105,21 @@ internal fun HexBackground(modifier: Modifier, active: Color, colorblind: Boolea
             drawPath(poly(HexGeometry.square(k, c, .46f - .06f), u), fill)
         }
 
-        // board slab with its grout colour, on the dark tray
-        drawPath(poly(HexGeometry.outline, u, Offset(0f, u * .2f)), UiColor(0x66000000))
+        // blue hex frame like the square board's: a dark side edge, then the lit frame, then the slab
+        val m = HexGeometry.middle
+        val frame = HexGeometry.outline.map { P(m.x + (it.x - m.x) * 1.03f, m.y + (it.y - m.y) * 1.03f) }
+        drawPath(poly(frame, u, Offset(0f, u * .22f)), lerp(pal.boardFrameBottom, UiColor.Black, .45f))
+        drawPath(poly(frame, u), Brush.verticalGradient(listOf(lerp(pal.boardFrameTop, UiColor.White, .12f), pal.boardFrameBottom)))
         drawPath(poly(HexGeometry.outline, u), pal.boardLine)
 
         for (color in Board.HEX.colors) {
             val shape = HexGeometry.yardShape(color)
             val yc = px(HexGeometry.yardCenter(color))
-            drawPath(poly(shape, u), Brush.linearGradient(listOf(color.ui, color.dark), yc - Offset(3 * u, 3 * u), yc + Offset(3 * u, 3 * u)))
-            // sunken panel with four cups
-            drawCircle(UiColor(0x66000000), HexGeometry.YARD_R * u, yc - Offset(0f, u * .1f))
-            drawCircle(pal.yardPanel, HexGeometry.YARD_R * u, yc + Offset(0f, u * .04f))
-            repeat(4) {
-                val at = px(HexGeometry.yardSlot(color, it))
-                drawCircle(Brush.verticalGradient(listOf(lerp(color.light, UiColor.Black, .25f), color.light), at.y - u * .56f, at.y + u * .2f), u * .56f, at)
-                drawCircle(Brush.verticalGradient(listOf(UiColor(0x55000000), UiColor.Transparent), at.y - u * .56f, at.y + u * .56f), u * .56f, at, style = Stroke(u * .08f))
-            }
+            drawPath(poly(shape, u), Brush.verticalGradient(listOf(lerp(color.ui, UiColor.White, .3f), color.ui), yc.y - 3 * u, yc.y + 3 * u))
+            // the design's rounded-square tray: the largest that clears both arms
+            val side = 3.45f * u
+            yardTray(color, yc - Offset(side / 2, side / 2), Size(side, side), CornerRadius(u * .62f), u)
+            repeat(4) { yardCup(color, px(HexGeometry.yardSlot(color, it)), u) }
             if (colorblind) shape(color, yc, u * .45f, color.ui.copy(alpha = .35f))
             if (color == active) drawPath(poly(shape, u), pal.accent, style = Stroke(u * .2f, join = StrokeJoin.Round))
         }

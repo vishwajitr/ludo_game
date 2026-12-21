@@ -99,9 +99,8 @@ private fun SnakesSetup(cfg: SnakesConfig, onCfg: ((SnakesConfig) -> SnakesConfi
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Dimens.screenPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ScreenHeader("Snakes & Ladders", onBack, "Race from 1 to 100") }
-                IconSquare(LudoIcons.Trophy, "Snakes & Ladders leaderboard", onLeaderboard)
+            ScreenHeader("Snakes & Ladders", onBack, "Race from 1 to 100") {
+                IconSquare(LudoIcons.Trophy, "Snakes & Ladders leaderboard", onLeaderboard, dim = 52.dp)
             }
             // a posed moment of play: tokens mid-race, the first player's token lit
             SnakesBoard(listOf(34, 57, 12, 81).take(cfg.count), active = 0, Modifier.fillMaxWidth(.8f).align(Alignment.CenterHorizontally))
@@ -110,14 +109,14 @@ private fun SnakesSetup(cfg: SnakesConfig, onCfg: ((SnakesConfig) -> SnakesConfi
                 Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = pal.textMuted, textAlign = TextAlign.Center,
             )
             Section("Players") {
-                Segmented(listOf("2" to 2, "3" to 3, "4" to 4), cfg.count, Modifier.padding(vertical = 8.dp)) { n -> onCfg { it.copy(count = n) } }
+                Segmented(listOf("2 Players" to 2, "3 Players" to 3, "4 Players" to 4), cfg.count, Modifier.padding(vertical = 8.dp), height = 52.dp) { n -> onCfg { it.copy(count = n) } }
                 SwitchRow("Play against the computer", cfg.vsBot, "Everyone but the first player is a bot") { v -> onCfg { it.copy(vsBot = v) } }
                 Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(cfg.count) { i ->
                         val c = COLORS[i]
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Avatar(c, cfg.isBot(i), 40.dp)
-                            if (cfg.isBot(i)) Text(cfg.name(i), Modifier.weight(1f).heightIn(min = 56.dp).wrapContentHeight(), style = MaterialTheme.typography.titleMedium, color = pal.textMuted)
+                            Avatar(avatarFor(i, cfg.isBot(i)), c.ui, 48.dp, contentDescription = "${c.label} player")
+                            if (cfg.isBot(i)) Text(cfg.name(i), Modifier.weight(1f).heightIn(min = 56.dp).wrapContentHeight(), style = display(17, pal.text))
                             else OutlinedTextField(
                                 cfg.names[i], { v -> onCfg { it.copy(names = it.names.toMutableList().also { l -> l[i] = v.take(12) }) } }, Modifier.weight(1f),
                                 singleLine = true, label = { Text("Player ${i + 1}") },
@@ -133,7 +132,7 @@ private fun SnakesSetup(cfg: SnakesConfig, onCfg: ((SnakesConfig) -> SnakesConfi
                 }
             }
         }
-        PrimaryButton("Start", onStart, Modifier.padding(horizontal = Dimens.screenPadding, vertical = 8.dp), icon = LudoIcons.Play)
+        PrimaryButton("Start Game", onStart, Modifier.padding(horizontal = 40.dp, vertical = 14.dp), icon = LudoIcons.Play)
     }
 }
 
@@ -196,95 +195,62 @@ private fun SnakesGame(
 
     val c = Ludo.colors
     val color = COLORS[if (winner >= 0) winner else turn]
-    Column(Modifier.fillMaxSize().padding(Dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconSquare(LudoIcons.Back, "Back", onHome)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+    val canRoll = !busy && winner < 0 && !cfg.isBot(turn)
+    fun roll() { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress); play() }
+    val status = when {
+        winner >= 0 -> "${names[winner]} wins!"
+        message.isNotEmpty() -> message
+        cfg.isBot(turn) -> "${names[turn]} is rolling…"
+        else -> "${names[turn]}'s turn"
+    }
+    // plaques in the design's style: 2 players in one row; 3-4 split above and below the board
+    val plaque = @Composable { i: Int, m: Modifier ->
+        Plaque(i, ludo.engine.Seat(names[i], if (cfg.isBot(i)) Difficulty.MEDIUM else null), COLORS[i], 0,
+            active = i == (if (winner >= 0) winner else turn), modifier = m, square = pos[i])
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().tableBackground()) {
+        RoomBackdrop(250.dp)
+        val tall = maxHeight > 700.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else 6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Row(
-                    Modifier.clip(CircleShape).background(color.ui.copy(alpha = .16f)).border(1.dp, color.ui.copy(alpha = .5f), CircleShape)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.clip(CircleShape).background(Color(0xB30A0C32)).border(2.dp, color.ui, CircleShape).padding(horizontal = 16.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(Modifier.size(10.dp).background(color.ui, CircleShape))
-                    Text(
-                        if (winner >= 0) "${names[winner]} wins!" else "${names[turn]}'s turn",
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = display(16, c.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (tall) Text("Snakes & Ladders", style = display(26, c.accentLight).copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFF5A2E00), Offset(0f, 4f), 2f)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pos.indices.take(2).forEach { plaque(it, Modifier.weight(1f)) }
+                }
+                // shrinks on short screens so the controls stay visible (no fillMaxWidth: it would stop the board shrinking)
+                SnakesBoard(pos, if (winner >= 0) -1 else turn, Modifier.weight(1f, fill = false))
+                if (count > 2) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pos.indices.drop(2).forEach { plaque(it, Modifier.weight(1f)) }
+                    if (count == 3) Spacer(Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.size(Dimens.iconButton)) // balances the back button so the pill sits centred
-        }
-        // 2 players side by side; 3-4 in a 2x2 grid
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            pos.indices.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { i -> PlayerChip(names[i], COLORS[i], cfg.isBot(i), pos[i], active = i == (if (winner >= 0) winner else turn), Modifier.weight(1f)) }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
+            if (winner >= 0) Column(
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF8C522A), Color(0xFF6A3A18)))).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(LudoIcons.Trophy, null, Modifier.size(32.dp), tint = c.accent)
+                    Text("${names[winner]} reached 100", style = display(18, c.text))
                 }
-            }
-        }
-        // full width when there is room; shrinks on short screens so the dice stay visible
-        SnakesBoard(pos, if (winner >= 0) -1 else turn, Modifier.fillMaxWidth().weight(6f, fill = false))
-        Spacer(Modifier.weight(1f)) // spare height goes here, so the dice sit at the bottom within thumb reach
-        if (winner >= 0) Column(
-            Modifier.fillMaxWidth().background(c.accent.copy(alpha = .1f), LudoShapes.medium).border(1.dp, c.accent.copy(alpha = .4f), LudoShapes.medium).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(LudoIcons.Trophy, null, Modifier.size(32.dp), tint = c.accent)
-                Text("${names[winner]} reached 100", style = MaterialTheme.typography.titleMedium, color = c.text)
-            }
-            PrimaryButton("Play again", onAgain)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Leaderboard", onLeaderboard, Modifier.weight(1f))
-                SecondaryButton("Home", onHome, Modifier.weight(1f))
-            }
-        } else Row(
-            Modifier.fillMaxWidth().card().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            DiceView(dice, rolling, enabled = !busy && !cfg.isBot(turn), tint = color.ui, dim = 64.dp) {
-                if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress); play()
-            }
-            Text(
-                message.ifEmpty { if (cfg.isBot(turn)) "${names[turn]} is rolling…" else "Tap the dice to roll" },
-                Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = c.text,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Avatar(color: PlayerColor, bot: Boolean, size: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(size).background(Brush.linearGradient(listOf(color.ui.copy(alpha = .75f), color.ui)), CircleShape)
-            .border(2.dp, Color.White.copy(alpha = .25f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { Icon(if (bot) LudoIcons.Bot else LudoIcons.Person, null, Modifier.size(size * .55f), tint = color.on) }
-}
-
-/** A player's card: avatar, name and a progress bar to 100; the current player's card glows. */
-@Composable
-private fun PlayerChip(name: String, color: PlayerColor, bot: Boolean, sq: Int, active: Boolean, modifier: Modifier) {
-    val c = Ludo.colors
-    Row(
-        modifier.then(if (active) Modifier.shadow(12.dp, LudoShapes.medium, ambientColor = color.ui, spotColor = color.ui) else Modifier)
-            .clip(LudoShapes.medium).background(c.surface)
-            .border(2.dp, if (active) color.ui else c.outline, LudoShapes.medium)
-            .padding(8.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "$name, " + if (sq == 0) "not started" else "square $sq" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Avatar(color, bot, 36.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (sq == 0) "Start" else "$sq", style = MaterialTheme.typography.titleSmall.copy(fontFamily = DisplayFont, fontWeight = FontWeight.Bold), color = if (active) color.ui else c.textMuted)
-            }
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(c.track)) {
-                Box(Modifier.fillMaxWidth(sq / 100f).fillMaxHeight().background(color.ui, CircleShape))
-            }
+                PrimaryButton("Play again", onAgain, height = 58.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton("Leaderboard", onLeaderboard, Modifier.weight(1f))
+                    SecondaryButton("Home", onHome, Modifier.weight(1f))
+                }
+            } else ControlBar(Modifier, onHome, if (canRoll) "Roll Dice" else "Wait…", canRoll, ::roll, {
+                DiceView(dice, rolling, enabled = canRoll, tint = color.ui, dim = 56.dp) { roll() }
+            }) { IconSquare(LudoIcons.Trophy, "Snakes & Ladders leaderboard", onLeaderboard, dim = 58.dp) }
         }
     }
 }
@@ -306,7 +272,9 @@ private fun SnakesBoard(pos: List<Int>, active: Int, modifier: Modifier) {
     Box(
         modifier.aspectRatio(1f)
             .shadow(20.dp, RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(c.boardFrameTop, c.boardFrameBottom)), RoundedCornerShape(20.dp))
+            .background(lerp(c.boardFrameBottom, Color.Black, .45f), RoundedCornerShape(20.dp)) // the board's side edge
+            .padding(bottom = 6.dp)
+            .background(Brush.verticalGradient(listOf(lerp(c.boardFrameTop, Color.White, .12f), c.boardFrameBottom)), RoundedCornerShape(20.dp))
             .padding(7.dp)
             .semantics { contentDescription = "Snakes and ladders board" },
     ) {

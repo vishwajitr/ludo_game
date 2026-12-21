@@ -7,8 +7,8 @@ data class P(val x: Float, val y: Float)
 
 /**
  * Pure layout math. Everything is defined for the top-left seat (moving clockwise) and rotated
- * 90 degrees clockwise per seat for the others. Seats: Blue top-left, Red top-right,
- * Green bottom-right, Yellow bottom-left (the engine's turn order Red > Green > Yellow > Blue goes clockwise).
+ * 90 degrees clockwise per seat for the others. Seats, as in the VIHAGAMES design: Red top-left, Green top-right,
+ * Yellow bottom-right, Blue bottom-left (the engine's turn order Red > Green > Yellow > Blue goes clockwise).
  */
 object BoardGeometry {
     const val SIZE = 15
@@ -21,7 +21,7 @@ object BoardGeometry {
     private fun center(rc: Pair<Int, Int>) = P(rc.second + .5f, rc.first + .5f)
 
     /** Quarter turns from the top-left seat: 0 = top-left, 1 = top-right, 2 = bottom-right, 3 = bottom-left. */
-    fun seat(color: Color): Int = (color.ordinal + 1) % 4
+    fun seat(color: Color): Int = color.ordinal % 4
 
     private val armTrack = listOf(
         6 to 1, 6 to 2, 6 to 3, 6 to 4, 6 to 5, 5 to 6, 4 to 6, 3 to 6, 2 to 6, 1 to 6, 0 to 6, 0 to 7, 0 to 8,

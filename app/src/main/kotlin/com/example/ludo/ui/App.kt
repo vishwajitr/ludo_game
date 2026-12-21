@@ -62,7 +62,7 @@ fun LudoApp(vm: AppViewModel, ads: Ads) {
            Box(Modifier.weight(1f)) {
             if (screen != Screen.Home && screen != Screen.Game) BackHandler { vm.go(if (screen == Screen.SnakesLeaderboard) Screen.Snakes else Screen.Home) }
             when (val s = screen) {
-                Screen.Home -> HomeScreen(saved != null, { ads.showInterstitial(vm::continueGame) }, vm::openSetup, { vm.go(Screen.Snakes) }, { vm.go(Screen.HowTo) }, { ads.showInterstitial { vm.go(Screen.Leaderboard) } }, { vm.go(Screen.Settings) })
+                Screen.Home -> HomeScreen(saved != null, { ads.showInterstitial(vm::continueGame) }, vm::openSetup, { vm.updateSetup { it.copy(count = 6) }; vm.openSetup() }, { vm.go(Screen.Snakes) }, { vm.go(Screen.HowTo) }, { ads.showInterstitial { vm.go(Screen.Leaderboard) } }, { vm.go(Screen.Settings) })
                 Screen.Setup -> SetupScreen(setup, { c -> vm.updateSetup { c } }, vm::startGame) { vm.go(Screen.Home) }
                 Screen.Settings -> SettingsScreen(settings, vm::updateSettings, if (adPrivacy) ads::showPrivacyOptions else null) { vm.go(Screen.Home) }
                 Screen.Leaderboard -> LeaderboardScreen(history, vm::clearHistory) { vm.go(Screen.Home) }

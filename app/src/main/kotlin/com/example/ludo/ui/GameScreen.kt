@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -100,139 +103,176 @@ fun GameScreen(
     val humanTurn = seat.bot == null && g.phase != Phase.GAME_OVER
     val six = g.board == Board.HEX
 
-    val dice = @Composable {
-        DiceView(
-            value = ui.diceValue, rolling = ui.rolling, tint = color.ui, rollMs = vm.rollMs, dim = if (six) 44.dp else 52.dp,
-            enabled = !ui.busy && g.phase == Phase.ROLLING && seat.bot == null,
-        ) { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.onRoll() }
+    val canRoll = !ui.busy && g.phase == Phase.ROLLING && seat.bot == null
+    fun roll() { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.onRoll() }
+    val dice = @Composable { dim: androidx.compose.ui.unit.Dp ->
+        DiceView(value = ui.diceValue, rolling = ui.rolling, tint = color.ui, rollMs = vm.rollMs, dim = dim, enabled = canRoll) { roll() }
     }
-    val playerCard = @Composable { i: Int, m: Modifier ->
-        PlayerCard(
-            seat = vm.seats[i], color = g.players[i].color, home = ui.shown[i].count { it == g.board.home },
-            active = i == g.current && g.phase != Phase.GAME_OVER, modifier = m, dice = dice, compact = six,
+    val plaque = @Composable { i: Int, m: Modifier ->
+        Plaque(
+            index = i, seat = vm.seats[i], color = g.players[i].color, home = ui.shown[i].count { it == g.board.home },
+            active = i == g.current && g.phase != Phase.GAME_OVER, modifier = m, compact = six,
         )
     }
-    /** The card for whoever sits in board corner [corner] (0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left). */
-    val card = @Composable { corner: Int, m: Modifier ->
-        val i = g.players.indexOfFirst { BoardGeometry.seat(it.color) == corner }
-        if (i < 0) Spacer(m) else playerCard(i, m)
+    /** The plaque for whoever sits in board corner [corner] (0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left). */
+    val corner = @Composable { k: Int, m: Modifier ->
+        val i = g.players.indexOfFirst { BoardGeometry.seat(it.color) == k }
+        if (i < 0) Spacer(m) else plaque(i, m)
     }
-    /** Cards in the order the yards sit along the board's top (top = true) or bottom edge, left to right. */
-    val cardRow = @Composable { top: Boolean ->
-        Row(horizontalArrangement = Arrangement.spacedBy(if (six) 8.dp else 10.dp)) {
-            if (six) for (i in if (top) listOf(4, 5, 0) else listOf(3, 2, 1)) playerCard(i, Modifier.weight(1f))
-            else if (top) { card(0, Modifier.weight(1f)); card(1, Modifier.weight(1f)) }
-            else { card(3, Modifier.weight(1f)); card(2, Modifier.weight(1f)) }
+    /** Plaques in the order the yards sit along the board's top or bottom edge; the 4-player bottom row holds the dice, as in the design. */
+    val plaqueRow = @Composable { top: Boolean ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (six) for (i in if (top) listOf(4, 5, 0) else listOf(3, 2, 1)) plaque(i, Modifier.weight(1f))
+            else if (top) { corner(0, Modifier.weight(1f)); Spacer(Modifier.weight(1f)); corner(1, Modifier.weight(1f)) }
+            else { corner(3, Modifier.weight(1f)); Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { dice(72.dp) }; corner(2, Modifier.weight(1f)) }
         }
     }
-    val topBar = @Composable {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconSquare(LudoIcons.Pause, "Pause", { pause(true) })
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.clip(CircleShape).background(color.ui.copy(alpha = .16f)).border(1.dp, color.ui.copy(alpha = .5f), CircleShape)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.size(10.dp).background(color.ui, CircleShape))
-                    Text(
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, // TalkBack announces turn changes
-                        text = if (g.phase == Phase.GAME_OVER) "Game over: " + g.winners.joinToString(" > ") { vm.seats[it].name }
-                        else "${seat.name}'s turn",
-                        style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            IconSquare(if (sound) LudoIcons.SoundOn else LudoIcons.SoundOff, if (sound) "Mute sound" else "Unmute sound", { onSoundChange(!sound) })
-        }
+    val status = ui.message ?: when {
+        g.phase == Phase.GAME_OVER -> "Game over: " + g.winners.joinToString(" > ") { vm.seats[it].name }
+        !humanTurn -> "${seat.name} is playing…"
+        g.phase == Phase.CHOOSING_MOVE -> "${seat.name}: tap a glowing token"
+        else -> "${seat.name}'s turn"
     }
-    val hint = @Composable {
-        val text = ui.message ?: when {
-            g.phase == Phase.GAME_OVER -> ""
-            !humanTurn -> "${seat.name} is playing…"
-            g.phase == Phase.CHOOSING_MOVE -> "Tap a glowing token"
-            g.phase == Phase.ROLLING && !ui.busy -> "Tap the dice to roll"
-            else -> ""
-        }
+    val turnPill = @Composable {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                .background(c.accent.copy(alpha = if (text.isEmpty()) 0f else .1f), LudoShapes.medium)
-                .border(1.dp, c.accent.copy(alpha = if (text.isEmpty()) 0f else .35f), LudoShapes.medium)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            Modifier.clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xB30A0C32)).border(2.dp, color.ui, CircleShape)
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (text.isNotEmpty()) Box(Modifier.size(8.dp).background(c.accent, CircleShape))
-            Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = c.text)
+            Box(Modifier.size(10.dp).background(color.ui, CircleShape))
+            Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, // TalkBack announces turn changes
+                style = display(16, c.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    val rollLabel = when {
+        canRoll -> "Roll Dice"
+        humanTurn && g.phase == Phase.CHOOSING_MOVE -> "Move a token"
+        else -> "Wait…"
+    }
+    val bottomBar = @Composable { m: Modifier ->
+        ControlBar(m, { pause(true) }, rollLabel, canRoll, ::roll, if (six) ({ dice(56.dp) }) else null) {
+            IconSquare(if (sound) LudoIcons.SoundOn else LudoIcons.SoundOff, if (sound) "Mute sound" else "Unmute sound", { onSoundChange(!sound) }, dim = 58.dp)
         }
     }
     val boardView = @Composable { m: Modifier ->
         BoardCanvas(board, m, ui.movable, ui.flash, vm.hopMs, colorblind, vm::onTokenTap)
     }
 
-    BoxWithConstraints(modifier.fillMaxSize().padding(Dimens.screenPadding)) {
+    BoxWithConstraints(modifier.fillMaxSize().tableBackground()) {
+        RoomBackdrop(if (six) 230.dp else 260.dp)
         if (maxWidth > maxHeight) { // landscape: board on the left, players and controls beside it
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 boardView(Modifier.fillMaxHeight())
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    topBar()
-                    cardRow(true)
-                    cardRow(false)
-                    hint()
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    turnPill()
+                    plaqueRow(true)
+                    plaqueRow(false)
+                    bottomBar(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)))
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                topBar()
-                cardRow(true)
-                // full width when there is room; on short screens the board shrinks so the hint stays visible
-                boardView(Modifier.fillMaxWidth().weight(1f, fill = false))
-                cardRow(false)
-                Spacer(Modifier.weight(.001f)) // pushes the hint to the bottom without taking space from the board
-                hint()
+            val tall = maxHeight > 700.dp
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (tall) 10.dp else 6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    turnPill()
+                    if (tall) androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(com.example.ludo.R.drawable.art_logo_game), "Ludo",
+                        Modifier.height(if (six) 52.dp else 66.dp).aspectRatio(480f / 273f),
+                    )
+                    plaqueRow(true)
+                    // as wide as the screen when there is room; otherwise it shrinks (no fillMaxWidth: that would stop it shrinking and overlap the plaques)
+                    boardView(Modifier.weight(1f, fill = false))
+                    plaqueRow(false)
+                }
+                bottomBar(Modifier)
             }
         }
     }
 }
 
-/** A player's card: avatar, name, tokens home; the current player's card glows and holds the dice. */
+/** The room picture behind the table, fading into the wood. */
 @Composable
-private fun PlayerCard(seat: Seat, color: Color, home: Int, active: Boolean, modifier: Modifier, dice: @Composable () -> Unit, compact: Boolean = false) {
-    val c = Ludo.colors
+internal fun RoomBackdrop(height: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(com.example.ludo.R.drawable.art_room), null,
+        Modifier.fillMaxWidth().height(height).drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(.55f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color(0xFF9A5E30)))
+        },
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter,
+    )
+}
+
+/** The wooden bar at the bottom of a game: leave, optional dice, the big roll button, and one more round button. */
+@Composable
+internal fun ControlBar(
+    modifier: Modifier, onLeave: () -> Unit, label: String, enabled: Boolean, onRoll: () -> Unit,
+    dice: (@Composable () -> Unit)?, trailing: @Composable () -> Unit,
+) {
     Row(
-        modifier.heightIn(min = 64.dp)
-            .then(if (active) Modifier.shadow(12.dp, LudoShapes.medium, ambientColor = color.ui, spotColor = color.ui) else Modifier)
-            .clip(LudoShapes.medium).background(c.surface)
-            .border(2.dp, if (active) color.ui else c.outline, LudoShapes.medium)
-            .alpha(if (active) 1f else .85f)
-            .padding(if (compact) 6.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+        modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF8C522A), androidx.compose.ui.graphics.Color(0xFF6A3A18))))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // icons only: the name lives in the screen-reader label
-        Box(
-            Modifier.size(if (compact) 32.dp else 44.dp).background(Brush.linearGradient(listOf(color.ui.copy(alpha = .75f), color.ui)), CircleShape)
-                .border(2.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .25f), CircleShape)
-                .semantics { contentDescription = seat.name + if (seat.bot != null) ", computer" else "" },
-            contentAlignment = Alignment.Center,
-        ) { Icon(if (seat.bot != null) LudoIcons.Bot else LudoIcons.Person, null, Modifier.size(if (compact) 18.dp else 24.dp), tint = color.on) }
-        if (compact && active) { dice(); return@Row } // six cards share a row: the dice takes the token slot
-        // 2x2 tokens, lit as each one reaches home
+        IconSquare(LudoIcons.Flag, "Leave game", onLeave, dim = 58.dp)
+        dice?.invoke()
+        PrimaryButton(label, onRoll, Modifier.weight(1f).alpha(if (enabled) 1f else .7f), height = 60.dp, enabled = enabled)
+        trailing()
+    }
+}
+
+/** The design's game backdrop: a wooden table. */
+internal fun Modifier.tableBackground(): Modifier = drawBehind {
+    val wood = androidx.compose.ui.graphics.Color(0xFF7A4520)
+    drawRect(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF9A5E30), wood, androidx.compose.ui.graphics.Color(0xFF5E3316))))
+    // wood grain: faint vertical planks
+    val plank = 34.dp.toPx()
+    var x = 0f
+    while (x < size.width) { drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = .07f), Offset(x, 0f), androidx.compose.ui.geometry.Size(1.5f, size.height)); x += plank }
+}
+
+/** A player's plaque: avatar with a colored ring over a name plate showing tokens home; the current player's plate glows. */
+@Composable
+internal fun Plaque(index: Int, seat: Seat, color: Color, home: Int, active: Boolean, modifier: Modifier, compact: Boolean = false, square: Int? = null) {
+    val c = Ludo.colors
+    val ui = color.ui
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Column(
+        modifier.widthIn(max = 130.dp).alpha(if (active) 1f else .88f)
+            .semantics(mergeDescendants = true) { contentDescription = seat.name + (if (seat.bot != null) ", computer" else "") +
+                (if (square != null) (if (square == 0) ", not started" else ", square $square") else ", $home of 4 tokens home") + if (active) ", playing now" else "" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Avatar(avatarFor(index, seat.bot != null), if (active) c.accentLight else ui, if (compact) 44.dp else 56.dp,
+            Modifier.offset(y = 6.dp).zIndex(1f).then(if (active) Modifier.shadow(14.dp, CircleShape, ambientColor = c.accentLight, spotColor = c.accentLight) else Modifier))
         Column(
-            Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$home of 4 tokens home" },
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            Modifier.padding(bottom = 3.dp).fillMaxWidth().lip(shape, androidx.compose.ui.graphics.lerp(ui, androidx.compose.ui.graphics.Color.Black, .5f), 3.dp).clip(shape)
+                .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(ui, androidx.compose.ui.graphics.Color.White, .15f), color.dark)))
+                .border(if (active) 3.dp else 2.dp, if (active) c.accentLight else color.light, shape),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            repeat(2) { r ->
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    repeat(2) { k ->
-                        val done = r * 2 + k < home // round token like on the board: filled in colour once home, a faint ring until then
-                        Box(
-                            Modifier.size(if (compact) 12.dp else 16.dp)
-                                .then(if (done) Modifier.background(Brush.radialGradient(0f to androidx.compose.ui.graphics.Color.White.copy(alpha = .6f), .45f to color.ui, 1f to color.ui, center = Offset(13f, 13f), radius = 34f), CircleShape) else Modifier)
-                                .border(2.dp, if (done) color.ui else c.textMuted.copy(alpha = .35f), CircleShape),
-                        )
-                    }
+            Text(seat.name, Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp), style = display(if (compact) 13 else 15, color.on), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (square != null) Text( // Snakes & Ladders: the square reached
+                if (square == 0) "Start" else "Square $square",
+                Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .35f)).padding(vertical = 2.dp),
+                style = display(13, androidx.compose.ui.graphics.Color.White), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            ) else
+            // 4 token dots on a dark strip, lit as each one reaches home
+            Row(
+                Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .35f)).padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            ) {
+                repeat(4) { k ->
+                    val done = k < home
+                    Box(Modifier.size(if (compact) 9.dp else 11.dp)
+                        .then(if (done) Modifier.background(color.light, CircleShape) else Modifier)
+                        .border(1.5.dp, if (done) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.White.copy(alpha = .4f), CircleShape))
                 }
             }
         }
-        if (active) dice()
     }
 }
