@@ -196,19 +196,36 @@ private fun TokenLayer(
     }
 }
 
-/** A round glossy token: drop shadow, white rim, shaded player color and a highlight (centered on [at]). */
+/** Teardrop outline: a circle of radius [r] at [head] narrowing to a point at [tip] straight below it. */
+private fun pin(head: Offset, r: Float, tip: Offset) = Path().apply {
+    val phi = Math.toDegrees(kotlin.math.acos(r / (tip.y - head.y).toDouble())).toFloat() // where the sides leave the circle
+    moveTo(tip.x, tip.y)
+    arcTo(androidx.compose.ui.geometry.Rect(head, r), 90f - phi, -(360f - 2 * phi), false)
+    close()
+}
+
+/** A map-pin token standing on a ring in the player colour; [at] is the square's centre, where the base sits. */
 private fun DrawScope.token(color: Color, at: Offset, u: Float, colorblind: Boolean) {
-    drawCircle(UiColor(0x55000000), u * .42f, at + Offset(0f, u * .08f))
-    drawCircle(UiColor.White, u * .4f, at)
-    drawCircle(
-        Brush.radialGradient(listOf(color.light, color.ui, color.dark), at - Offset(u * .1f, u * .12f), u * .42f),
-        u * .32f, at,
-    )
+    val base = at + Offset(0f, u * .18f)
+    val baseSize = Size(u * .82f, u * .36f)
+    fun oval(c: Offset, s: Size, fill: UiColor, style: androidx.compose.ui.graphics.drawscope.DrawStyle = androidx.compose.ui.graphics.drawscope.Fill) =
+        drawOval(fill, c - Offset(s.width / 2, s.height / 2), s, style = style)
+    // base: shadow, coloured ring with a lighter middle
+    oval(base + Offset(0f, u * .05f), baseSize, UiColor(0x40000000))
+    oval(base, baseSize, color.ui)
+    oval(base, Size(baseSize.width * .6f, baseSize.height * .6f), color.light)
+    oval(base, baseSize, color.dark, Stroke(u * .04f))
+    // pin: white rim, shaded colour, tip resting on the base
+    val head = at - Offset(0f, u * .36f)
+    val tip = base
+    drawPath(pin(head, u * .33f, tip + Offset(0f, u * .03f)), UiColor(0x50000000), style = Stroke(u * .06f)) // soft outline
+    drawPath(pin(head, u * .33f, tip), UiColor.White)
+    drawPath(pin(head, u * .25f, tip - Offset(0f, u * .11f)), Brush.radialGradient(listOf(color.light, color.ui, color.dark), head - Offset(u * .08f, u * .1f), u * .4f))
     if (colorblind) {
-        shape(color, at, u * .2f, UiColor.Black)
-        shape(color, at, u * .14f, UiColor.White)
+        shape(color, head, u * .14f, UiColor.Black)
+        shape(color, head, u * .1f, UiColor.White)
     } else {
-        drawCircle(UiColor.White.copy(alpha = .75f), u * .08f, at - Offset(u * .12f, u * .13f))
+        drawCircle(UiColor.White.copy(alpha = .8f), u * .07f, head - Offset(u * .08f, u * .09f))
     }
 }
 
