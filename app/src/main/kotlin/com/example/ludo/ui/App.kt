@@ -65,16 +65,16 @@ fun LudoApp(vm: AppViewModel, ads: Ads) {
                 Screen.Home -> HomeScreen(saved != null, { ads.showInterstitial(vm::continueGame) }, vm::openSetup, { vm.updateSetup { it.copy(count = 6) }; vm.openSetup() }, { vm.go(Screen.Snakes) }, { vm.go(Screen.HowTo) }, { ads.showInterstitial { vm.go(Screen.Leaderboard) } }, { vm.go(Screen.Settings) })
                 Screen.Setup -> SetupScreen(setup, { c -> vm.updateSetup { c } }, vm::startGame) { vm.go(Screen.Home) }
                 Screen.Settings -> SettingsScreen(settings, vm::updateSettings, if (adPrivacy) ads::showPrivacyOptions else null) { vm.go(Screen.Home) }
-                Screen.Leaderboard -> LeaderboardScreen(history, vm::clearHistory) { vm.go(Screen.Home) }
+                Screen.Leaderboard -> LeaderboardScreen(history, vm::clearHistory, onOther = { vm.go(Screen.SnakesLeaderboard) }) { vm.go(Screen.Home) }
                 Screen.HowTo -> HowToPlayScreen { vm.go(Screen.Home) }
                 Screen.Snakes -> SnakesScreen(snakes, vm::updateSnakes, fx, settings.haptics, vm::addSnakesRecord, { vm.go(Screen.SnakesLeaderboard) }) { vm.go(Screen.Home) }
-                Screen.SnakesLeaderboard -> LeaderboardScreen(snakesHistory, vm::clearSnakesHistory, "Snakes & Ladders", botLevels = false) { vm.go(Screen.Snakes) }
+                Screen.SnakesLeaderboard -> LeaderboardScreen(snakesHistory, vm::clearSnakesHistory, "Snakes & Ladders", botLevels = false, onOther = { vm.go(Screen.Leaderboard) }) { vm.go(Screen.Snakes) }
                 Screen.Game -> game?.let { GameScreen(it, settings.haptics, vm::quit, vm::restart, { ads.showInterstitial(vm::finish) }, fx = fx, colorblind = settings.colorblind,
                         sound = settings.sound, music = settings.music,
                         onSoundChange = { v -> vm.updateSettings { it.copy(sound = v) } },
                         onMusicChange = { v -> vm.updateSettings { it.copy(music = v) } }) }
                     ?: LaunchedEffect(Unit) { vm.go(Screen.Home) }
-                is Screen.Results -> ResultsScreen(s.ranking, vm::restart) { vm.quit() }
+                is Screen.Results -> ResultsScreen(s.ranking, vm::restart, { vm.quit(); ads.showInterstitial { vm.go(Screen.Leaderboard) } }) { vm.quit() }
             }
            }
            // banners below the content, never over the board; gap on the game screen keeps it away from the tappable cards

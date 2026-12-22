@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,11 +23,12 @@ import ludo.engine.*
 
 @Composable
 fun HouseRules(r: Rules, onChange: (Rules) -> Unit) {
-    SwitchRow("Leave yard on any roll", r.anyRollToLeave, "Off: you need a 6 to bring a token out") { onChange(r.copy(anyRollToLeave = it)) }
-    SwitchRow("Blockades", r.blockades, "Two of your tokens on a square block passing") { onChange(r.copy(blockades = it)) }
-    SwitchRow("Capture to enter home", r.mustCaptureToEnterHome, "Capture once before entering the home column") { onChange(r.copy(mustCaptureToEnterHome = it)) }
-    SwitchRow("Start with one token out", r.startWithOneOut) { onChange(r.copy(startWithOneOut = it)) }
-    SwitchRow("1 or 6 to leave yard", r.oneOrSixToLeave) { onChange(r.copy(oneOrSixToLeave = it)) }
+    val red = androidx.compose.ui.graphics.Color(0xFFE8333A)
+    SwitchRow("Leave Yard on Any Roll", r.anyRollToLeave, "Off: you need a 6 to bring a token out", LudoIcons.Dice, divider = true) { onChange(r.copy(anyRollToLeave = it)) }
+    SwitchRow("Blockades", r.blockades, "Two tokens on a square block passing", LudoIcons.Shield, red, divider = true) { onChange(r.copy(blockades = it)) }
+    SwitchRow("Capture before Home", r.mustCaptureToEnterHome, "Capture once before entering the home column", LudoIcons.Star, Ludo.colors.accent, divider = true) { onChange(r.copy(mustCaptureToEnterHome = it)) }
+    SwitchRow("Start with One Token Out", r.startWithOneOut, "Each player starts with a token on the board", LudoIcons.Go, androidx.compose.ui.graphics.Color(0xFF1FAE4B), divider = true) { onChange(r.copy(startWithOneOut = it)) }
+    SwitchRow("1 or 6 to Exit", r.oneOrSixToLeave, "Leave the yard with a 1 or a 6", LudoIcons.Dice, divider = true) { onChange(r.copy(oneOrSixToLeave = it)) }
 }
 
 private fun hint(bot: Difficulty?) = when (bot) {
@@ -35,69 +38,130 @@ private fun hint(bot: Difficulty?) = when (bot) {
     Difficulty.HARD -> "Hard: weighs risk and plans ahead"
 }
 
+/** A big raised choice button; the chosen one is yellow with a red tick badge, as in the design. */
+@Composable
+private fun Choice(selected: Boolean, onClick: () -> Unit, modifier: Modifier, height: androidx.compose.ui.unit.Dp, badge: Boolean = false, content: @Composable () -> Unit) {
+    val c = Ludo.colors
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Box(modifier.height(height)) {
+        Box(
+            Modifier.fillMaxSize().then(
+                if (selected) Modifier.lip(shape, c.accentLip).clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.accentLight, c.accent))).border(2.dp, c.accentRim, shape)
+                else Modifier.card(shape),
+            ).selectable(selected, role = Role.RadioButton, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (selected) c.onAccent else c.text) { content() } }
+        if (selected && badge) Box(
+            Modifier.align(Alignment.TopEnd).offset(6.dp, (-8).dp).size(24.dp).background(androidx.compose.ui.graphics.Color(0xFFE8333A), CircleShape)
+                .border(2.dp, androidx.compose.ui.graphics.Color.White, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(LudoIcons.Check, null, Modifier.size(14.dp), tint = androidx.compose.ui.graphics.Color.White) }
+    }
+}
+
 @Composable
 fun SetupScreen(cfg: SetupConfig, onChange: (SetupConfig) -> Unit, onStart: () -> Unit, onBack: () -> Unit) {
     val colors = defaultColors(cfg.count)
     val pal = Ludo.colors
-    var rulesOpen by rememberSaveable { mutableStateOf(false) }
+    val seats = cfg.seats.take(cfg.count)
+    fun set(i: Int, s: Seat) = onChange(cfg.copy(seats = cfg.seats.toMutableList().also { it[i] = s }))
+    // one difficulty for every computer player, as in the design
+    val level = seats.mapNotNull { it.bot }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: Difficulty.MEDIUM
+    var editing by rememberSaveable { mutableIntStateOf(-1) }
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.screenPadding, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ScreenHeader("Game Setup", onBack)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionLabel("Players")
-                Segmented(listOf("2 Players" to 2, "3 Players" to 3, "4 Players" to 4, "6 Players" to 6), cfg.count, height = 56.dp) { onChange(cfg.copy(count = it)) }
+            ScreenHeader("Game Setup", onBack) { IconSquare(LudoIcons.Home, "Home", onBack, dim = 48.dp) }
+            SectionLabel("Players")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (n in listOf(2, 3, 4, 6)) Choice(cfg.count == n, { onChange(cfg.copy(count = n)) }, Modifier.weight(1f), 72.dp, badge = true) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$n", style = display(24, androidx.compose.material3.LocalContentColor.current))
+                        Text("Players", style = display(15, androidx.compose.material3.LocalContentColor.current))
+                    }
+                }
             }
             SectionLabel("Seats")
-            for (i in 0 until cfg.count) {
-                val seat = cfg.seats[i]
-                fun set(s: Seat) = onChange(cfg.copy(seats = cfg.seats.toMutableList().also { it[i] = s }))
-                val c = colors[i]
-                Column(Modifier.fillMaxWidth().card().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(avatarFor(i, seat.bot != null), c.ui, 52.dp, contentDescription = "${c.label} seat")
-                        Spacer(Modifier.width(12.dp))
-                        OutlinedTextField(
-                            seat.name, { set(seat.copy(name = it.take(12))) }, Modifier.weight(1f),
-                            singleLine = true, label = { Text("${c.label} player") },
-                            textStyle = MaterialTheme.typography.titleMedium,
-                            shape = LudoShapes.small,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = c.ui, unfocusedBorderColor = pal.outline,
-                                focusedLabelColor = c.ui, unfocusedLabelColor = pal.textMuted, cursorColor = c.ui,
-                                focusedTextColor = pal.text, unfocusedTextColor = pal.text,
-                            ),
-                        )
+            val perRow = if (cfg.count == 6 || cfg.count == 3) 3 else 4
+            seats.indices.chunked(perRow).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val gap = perRow - row.size // short rows stay centred, tiles keep their size
+                    repeat(gap / 2) { Spacer(Modifier.weight(1f)) }
+                    row.forEach { i ->
+                        val seat = seats[i]
+                        val me = i == 0 && seat.bot == null // the device owner's seat is lit, as in the design
+                        val ink = if (me) androidx.compose.ui.graphics.Color(0xFF1F45C4) else pal.text
+                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                        Column(
+                            Modifier.weight(1f).then(
+                                if (me) Modifier.lip(shape, pal.lip).clip(shape)
+                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF4F8FF), androidx.compose.ui.graphics.Color(0xFFC9DCFF))))
+                                    .border(2.dp, androidx.compose.ui.graphics.Color.White, shape)
+                                else Modifier.card(shape),
+                            ).padding(vertical = 12.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(seat.name, style = display(15, ink), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Avatar(avatarFor(i, seat.bot != null), colors[i].ui, if (cfg.count == 6) 60.dp else 64.dp, contentDescription = "${colors[i].label} seat")
+                            // tap to switch between a person and the computer
+                            Row(
+                                Modifier.heightIn(min = 40.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Switch to " + if (seat.bot == null) "computer" else "human") {
+                                    set(i, if (seat.bot == null) seat.copy(bot = level, name = if (seat.name.startsWith("Player")) "Computer" else seat.name)
+                                        else seat.copy(bot = null, name = if (seat.name == "Computer") "Player ${i + 1}" else seat.name))
+                                }.padding(horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(Modifier.size(10.dp).background(colors[i].ui, CircleShape))
+                                Text((if (seat.bot == null) "Human" else "Bot") + " ⌄", style = display(13, if (me) pal.surfaceDeep else pal.text))
+                            }
+                        }
                     }
-                    Segmented(
-                        listOf("Human" to null, "Easy" to Difficulty.EASY, "Medium" to Difficulty.MEDIUM, "Hard" to Difficulty.HARD),
-                        seat.bot, accent = c.ui,
-                    ) { set(seat.copy(bot = it)) }
-                    Text(hint(seat.bot), style = MaterialTheme.typography.bodySmall, color = pal.textMuted)
+                    repeat(gap - gap / 2) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Column(Modifier.fillMaxWidth().card()) {
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { rulesOpen = !rulesOpen }.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("House rules", style = display(17, pal.text))
-                        val on = with(cfg.rules) { listOf(anyRollToLeave, blockades, mustCaptureToEnterHome, startWithOneOut, oneOrSixToLeave).count { it } }
-                        Text(if (on == 0) "Classic rules" else "$on enabled", style = MaterialTheme.typography.bodySmall, color = pal.textMuted)
+            SectionLabel("Bot Difficulty")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((label, d) in listOf("Easy" to Difficulty.EASY, "Medium" to Difficulty.MEDIUM, "Hard" to Difficulty.HARD)) {
+                    Choice(level == d, { onChange(cfg.copy(seats = cfg.seats.map { if (it.bot != null) it.copy(bot = d) else it })) }, Modifier.weight(1f), 54.dp) {
+                        Text(label + if (level == d) " ✓" else "", style = display(17, androidx.compose.material3.LocalContentColor.current))
                     }
-                    Icon(LudoIcons.Chevron, if (rulesOpen) "Hide house rules" else "Show house rules", Modifier.size(20.dp).rotate(if (rulesOpen) 90f else 0f), tint = pal.textMuted)
                 }
-                AnimatedVisibility(rulesOpen) {
-                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { HouseRules(cfg.rules) { onChange(cfg.copy(rules = it)) } }
+            }
+            Text(hint(level), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = pal.textMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text("Player Names", style = display(19, pal.text))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (cfg.count >= 4) Arrangement.SpaceBetween else Arrangement.spacedBy(14.dp)) {
+                seats.forEachIndexed { i, seat ->
+                    Row(
+                        Modifier.clip(CircleShape).background(androidx.compose.ui.graphics.Color(0x8C0A0C32))
+                            .clickable(role = Role.Button, onClickLabel = "Edit name for ${seat.name}") { editing = i }.padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Avatar(avatarFor(i, seat.bot != null), colors[i].ui, if (cfg.count == 6) 36.dp else 46.dp)
+                        Icon(LudoIcons.Pencil, null, Modifier.size(14.dp), tint = pal.text)
+                    }
                 }
             }
         }
-        // the main action stays visible below the scrolling content
-        Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 14.dp)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 50.dp, vertical = 14.dp)) {
             PrimaryButton("Start Game", onStart, icon = LudoIcons.Play)
         }
+    }
+    if (editing in seats.indices) {
+        var name by rememberSaveable(editing) { mutableStateOf(seats[editing].name) }
+        AlertDialog(
+            onDismissRequest = { editing = -1 },
+            containerColor = pal.raised, shape = LudoShapes.large,
+            title = { Text("${colors[editing].label} player", style = display(20, pal.text)) },
+            text = {
+                OutlinedTextField(
+                    name, { name = it.take(12) }, singleLine = true, label = { Text("Name") },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = pal.text, unfocusedTextColor = pal.text, focusedBorderColor = colors[editing].ui, cursorColor = colors[editing].ui),
+                )
+            },
+            confirmButton = { TextButton({ set(editing, seats[editing].copy(name = name.trim().ifEmpty { seats[editing].name })); editing = -1 }, Modifier.heightIn(min = 48.dp)) { Text("Save") } },
+            dismissButton = { TextButton({ editing = -1 }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        )
     }
 }

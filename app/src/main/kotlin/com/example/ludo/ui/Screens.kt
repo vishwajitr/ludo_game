@@ -209,54 +209,70 @@ fun HowToPlayScreen(onBack: () -> Unit) {
 }
 
 @Composable
-fun ResultsScreen(ranking: List<Pair<Seat, Color>>, onAgain: () -> Unit, onHome: () -> Unit) {
+fun ResultsScreen(ranking: List<Pair<Seat, Color>>, onAgain: () -> Unit, onLeaderboard: () -> Unit, onHome: () -> Unit) {
     val c = Ludo.colors
-    val medals = listOf(
-        c.accent to c.onAccent,
-        c.silver to c.onMedal,
-        c.bronze to c.onMedal,
-    )
+    val white = androidx.compose.ui.graphics.Color.White
     Box(Modifier.fillMaxSize()) {
         Confetti(Modifier.fillMaxSize())
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Box(
-                Modifier.size(132.dp).background(Brush.radialGradient(listOf(c.accent.copy(alpha = .35f), c.accent.copy(alpha = 0f))), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Icon(LudoIcons.Trophy, "Trophy", Modifier.size(84.dp), tint = c.accent) }
+            // gold medal with a crown, in a soft glow
+            Box(Modifier.size(120.dp).background(Brush.radialGradient(listOf(c.accent.copy(alpha = .35f), c.accent.copy(alpha = 0f))), CircleShape), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(84.dp).lip(CircleShape, androidx.compose.ui.graphics.Color(0xFF6B4A08), 6.dp)
+                        .background(Brush.radialGradient(0f to androidx.compose.ui.graphics.Color(0xFFFFF3C0), .55f to androidx.compose.ui.graphics.Color(0xFFF2B630), 1f to androidx.compose.ui.graphics.Color(0xFFA8760C)), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(LudoIcons.Crown, "Winner", Modifier.size(44.dp), tint = white) }
+            }
             ranking.firstOrNull()?.let { (winner, _) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("WINNER", style = MaterialTheme.typography.labelMedium, color = c.accent)
-                    Text(winner.name, style = MaterialTheme.typography.displaySmall, color = c.text)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${winner.name} wins!", style = display(34, c.text), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text("All four tokens home", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
                 }
             }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ranking.forEachIndexed { i, (seat, color) ->
-                    val first = i == 0
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                            .background(if (first) c.accent.copy(alpha = .12f) else c.surface, LudoShapes.medium)
-                            .border(if (first) 1.5.dp else 1.dp, if (first) c.accent.copy(alpha = .6f) else c.outline, LudoShapes.medium)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            // podium steps in each finisher's colour: 2nd, 1st, 3rd
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                for (i in listOf(1, 0, 2)) {
+                    val (seat, color) = ranking.getOrNull(i) ?: continue
+                    Column(
+                        Modifier.weight(1f).height(listOf(170, 120, 90)[i].dp).lip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp, 14.dp, 4.dp, 4.dp), androidx.compose.ui.graphics.Color.Black.copy(alpha = .35f), 8.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp, 14.dp, 4.dp, 4.dp))
+                            .background(Brush.verticalGradient(listOf(color.light, color.dark))).padding(top = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        val (medal, onMedal) = medals.getOrElse(i) { c.outline to c.text }
-                        Box(Modifier.size(34.dp).background(medal, CircleShape), contentAlignment = Alignment.Center) {
-                            Text("${i + 1}", style = MaterialTheme.typography.titleMedium.copy(fontFamily = DisplayFont, fontWeight = FontWeight.Bold), color = onMedal)
-                        }
-                        Box(Modifier.size(14.dp).background(color.ui, CircleShape))
-                        Column(Modifier.weight(1f)) {
-                            Text(seat.name, style = MaterialTheme.typography.titleMedium, color = c.text)
-                            Text(seat.bot?.let { "${it.name.lowercase().replaceFirstChar(Char::uppercase)} bot" } ?: "Human", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-                        }
+                        Text("${i + 1}", style = display(listOf(28, 22, 20)[i], white))
+                        Text(if (seat.bot != null) "Bot · ${color.label}" else seat.name, style = MaterialTheme.typography.labelMedium, color = white, maxLines = 1)
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton("Play again", onAgain)
-                SecondaryButton("Home", onHome)
+            ranking.drop(3).forEachIndexed { k, (seat, color) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(LudoShapes.medium).background(androidx.compose.ui.graphics.Color(0xFF151D42)).border(1.dp, androidx.compose.ui.graphics.Color(0xFF26326A), LudoShapes.medium)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("${k + 4}", style = display(15, c.textMuted))
+                    Text(if (seat.bot != null) "Bot · ${color.label}" else seat.name, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+            Box(
+                Modifier.fillMaxWidth().height(52.dp).lip(shape, androidx.compose.ui.graphics.Color(0xFF0F5A35), 5.dp).clip(shape)
+                    .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF45D08B), androidx.compose.ui.graphics.Color(0xFF1E9459))))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAgain),
+                contentAlignment = Alignment.Center,
+            ) { Text("Play again", style = display(17, white)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((label, go) in listOf("Leaderboard" to onLeaderboard, "Home" to onHome)) Box(
+                    Modifier.weight(1f).height(52.dp).lip(shape, androidx.compose.ui.graphics.Color(0xFF0A0F26), 4.dp).clip(shape)
+                        .background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF22306A), androidx.compose.ui.graphics.Color(0xFF17204A))))
+                        .border(1.dp, androidx.compose.ui.graphics.Color(0xFF2C3A72), shape)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = go),
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, style = display(17, c.text)) }
             }
         }
     }

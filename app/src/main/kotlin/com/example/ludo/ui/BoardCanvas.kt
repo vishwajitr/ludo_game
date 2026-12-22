@@ -12,12 +12,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.border
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as UiColor
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -67,22 +73,36 @@ fun BoardCanvas(
         }
     }
     val c = Ludo.colors
+    val aspect = if (hex) HexGeometry.W / HexGeometry.H else 1f
     Box(
-        modifier.aspectRatio(if (hex) HexGeometry.W / HexGeometry.H else 1f)
+        modifier
+            // taps are mapped through the tilt here, outside it: Compose's own mapping for a 3D layer doesn't match what is drawn
+            .pointerInput(tokens, movable) {
+                detectTapGestures { tap ->
+                    val w = size.width.toFloat()
+                    val b = untilt(tap, w, w / aspect, size.height - w * LIFT)
+                    val pad = if (hex) 0f else 9.dp.toPx()
+                    val u = (w - 2 * pad) / units
+                    tokens.filter { it.player == state.current && it.index in movable }
+                        .map { it to hypot(b.x - pad - it.point.x * u, b.y - pad - it.point.y * u) }
+                        .minByOrNull { it.second }?.takeIf { it.second < u * 1.1f }?.let { onTokenTap(it.first.index) }
+                }
+            }
+            .tilted(aspect, slab = !hex)
             // the square board gets a rounded blue frame here; the hexagon draws its own hex-shaped frame
             .then(if (hex) Modifier else Modifier
-                .shadow(20.dp, RoundedCornerShape(20.dp))
-                .background(lerp(c.boardFrameBottom, UiColor.Black, .45f), RoundedCornerShape(20.dp)) // the board's side edge
-                .padding(bottom = 6.dp)
-                .background(Brush.verticalGradient(listOf(lerp(c.boardFrameTop, UiColor.White, .12f), c.boardFrameBottom)), RoundedCornerShape(20.dp))
-                .padding(7.dp))
+                .background(Brush.verticalGradient(listOf(c.boardFrameTop, c.boardFrameBottom)), RoundedCornerShape(26.dp))
+                .border(androidx.compose.foundation.BorderStroke(2.dp, Brush.verticalGradient(listOf(UiColor.White.copy(alpha = .45f), UiColor.Transparent))), RoundedCornerShape(26.dp))
+                .padding(9.dp))
             .semantics { contentDescription = "Ludo board, ${active.label}'s turn" },
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)).background(if (hex) UiColor.Transparent else c.boardCell)) {
-            // static: cached, not redrawn per animation frame
-            if (hex) HexBackground(Modifier.fillMaxSize().graphicsLayer(), active, colorblind)
-            else BoardBackground(Modifier.fillMaxSize().graphicsLayer(), active, colorblind)
-            TokenLayer(state, tokens, units, movable, flash, hopMs, colorblind, onTokenTap, Modifier.fillMaxSize())
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // static: kept as one picture (offscreen), so a moving pawn doesn't redraw every square under the tilt.
+            // Only the picture is clipped to the round corners: pawns in the back row stand taller than the board's edge.
+            val art = Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            if (hex) HexBackground(art, active, colorblind)
+            else BoardBackground(art.clip(RoundedCornerShape(16.dp)), active, colorblind)
+            TokenLayer(state, tokens, units, movable, flash, hopMs, colorblind, Modifier.fillMaxSize())
             // accessibility: one node per token, 48dp focus area, actionable when it can move (touches are handled by the canvas)
             val u = maxWidth / units
             for (t in tokens) {
@@ -104,53 +124,43 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
         val pal = Ludo.colors
         val u = size.width / BoardGeometry.SIZE
         fun px(p: P) = Offset(p.x * u, p.y * u)
-        val bevel = u * .07f
-        // light falls from the top left: every raised shape gets a light top/left edge and a dark bottom/right edge
-        fun raised(tl: Offset, sz: Size, fill: UiColor) {
-            drawRect(fill, tl, sz)
-            drawRect(lerp(fill, UiColor.White, .45f), tl, Size(sz.width, bevel))
-            drawRect(lerp(fill, UiColor.White, .3f), tl, Size(bevel, sz.height))
-            drawRect(lerp(fill, UiColor.Black, .22f), Offset(tl.x, tl.y + sz.height - bevel), Size(sz.width, bevel))
-            drawRect(lerp(fill, UiColor.Black, .14f), Offset(tl.x + sz.width - bevel, tl.y), Size(bevel, sz.height))
+        // the design's tiles: a white face with a darker lip along the bottom, on grey grout
+        fun tile(tl: Offset, s: Float, top: UiColor, bottom: UiColor, lip: UiColor) {
+            val r = CornerRadius(u * .12f)
+            drawRoundRect(lip, tl + Offset(0f, u * .07f), Size(s, s - u * .07f), r)
+            drawRoundRect(Brush.verticalGradient(listOf(top, bottom), tl.y, tl.y + s), tl, Size(s, s - u * .07f), r)
+            drawRect(UiColor.White.copy(alpha = .8f), tl + Offset(u * .1f, 0f), Size(s - u * .2f, u * .04f))
         }
-        fun cell(rc: Pair<Int, Int>, fill: UiColor) {
-            val tl = Offset(rc.second * u, rc.first * u)
-            raised(tl + Offset(1f, 1f), Size(u - 2f, u - 2f), fill)
+        val white = UiColor(0xFFE9ECF3)
+        fun cell(rc: Pair<Int, Int>, color: Color? = null) {
+            val tl = Offset(rc.second * u + u * .05f, rc.first * u + u * .05f)
+            if (color == null) tile(tl, u * .9f, UiColor.White, white, UiColor(0xFFC3C9D8))
+            else tile(tl, u * .9f, color.light, color.ui, color.dark)
         }
         drawRect(pal.boardLine, Offset.Zero, size) // grout between the raised squares
 
         for (color in Board.CLASSIC.colors) {
             val (r0, c0) = BoardGeometry.yardOrigin(color)
-            val tl = Offset(c0 * u, r0 * u)
-            drawRect(Brush.verticalGradient(listOf(lerp(color.ui, UiColor.White, .3f), color.ui), tl.y, tl.y + 6 * u), tl, Size(6 * u, 6 * u))
-            drawRect(UiColor.White.copy(alpha = .25f), tl, Size(6 * u, u * .12f)) // lit top edge of the raised yard
-            drawRect(UiColor.Black.copy(alpha = .2f), tl + Offset(0f, 6 * u - u * .12f), Size(6 * u, u * .12f))
-            // inner panel with a soft inset shadow
-            val pTl = Offset((c0 + .96f) * u, (r0 + .96f) * u)
-            val pSize = Size(4.08f * u, 4.08f * u)
-            val corner = CornerRadius(u * .75f)
-            yardTray(color, pTl, pSize, corner, u)
-            repeat(4) { yardCup(color, px(BoardGeometry.yardSlot(color, it)), u) }
+            val tl = Offset(c0 * u + u * .08f, r0 * u + u * .08f)
+            val sz = Size(6 * u - u * .16f, 6 * u - u * .16f)
+            val corner = CornerRadius(u * .7f)
+            // raised yard: dark bottom edge, lit top edge, then the coloured face
+            drawRoundRect(color.dark, tl, sz, corner)
+            drawRoundRect(UiColor.White.copy(alpha = .55f), tl, Size(sz.width, sz.height - u * .22f), corner)
+            drawRoundRect(Brush.verticalGradient(listOf(color.light, color.ui), tl.y, tl.y + sz.height), tl + Offset(0f, u * .13f), Size(sz.width, sz.height - u * .35f), corner)
+            yardTray(color, tl + Offset(u * .36f, u * .36f), Size(sz.width - u * .72f, sz.height - u * .72f), CornerRadius(u * .58f), u)
             if (colorblind) shape(color, px(P(c0 + 3f, r0 + 3f)), u * .5f, color.ui.copy(alpha = .35f)) // pattern marker in each yard
             if (color == active) // highlight the active player's yard
-                drawRect(pal.accent, tl + Offset(u * .1f, u * .1f), Size(5.8f * u, 5.8f * u), style = Stroke(u * .2f))
+                drawRoundRect(pal.accent, tl, sz, corner, style = Stroke(u * .2f))
         }
 
         BoardGeometry.track.forEachIndexed { abs, rc ->
-            val startOf = Board.CLASSIC.colors.firstOrNull { it.start == abs }
-            cell(rc, startOf?.ui ?: pal.boardCell)
-            if (abs in SAFE_SQUARES && startOf == null) star(px(P(rc.second + .5f, rc.first + .5f)), u * .36f, pal.star)
+            cell(rc)
+            // filled stars in the colour of the start square they belong to (a start, or 8 steps past one)
+            val owner = Board.CLASSIC.colors.firstOrNull { it.start == abs || (it.start + 8) % Board.CLASSIC.trackLen == abs }
+            if (abs in SAFE_SQUARES && owner != null) star(px(P(rc.second + .5f, rc.first + .45f)), u * .36f, owner.ui, filled = true)
         }
-        for (color in Board.CLASSIC.colors) {
-            BoardGeometry.homeColumn(color).forEach { cell(it, color.ui) }
-            // arrow outside the home column, pointing into it
-            val a = BoardGeometry.arrowCell(color)
-            withTransform({ translate((a.second + .5f) * u, (a.first + .5f) * u); rotate(BoardGeometry.seat(color) * 90f, Offset.Zero); scale(u, u, Offset.Zero) }) {
-                drawLine(color.ui, Offset(-.3f, 0f), Offset(.25f, 0f), .11f, StrokeCap.Round)
-                drawLine(color.ui, Offset(.25f, 0f), Offset(.03f, -.22f), .11f, StrokeCap.Round)
-                drawLine(color.ui, Offset(.25f, 0f), Offset(.03f, .22f), .11f, StrokeCap.Round)
-            }
-        }
+        for (color in Board.CLASSIC.colors) BoardGeometry.homeColumn(color).forEach { cell(it, color) }
 
         val c = px(P(7.5f, 7.5f))
         fun tri(a: P, b: P, color: UiColor) = drawPath(
@@ -162,47 +172,45 @@ private fun BoardBackground(modifier: Modifier, active: Color, colorblind: Boole
             2 -> tri(P(9f, 6f), P(9f, 9f), lerp(color.ui, UiColor.Black, .12f))
             else -> tri(P(6f, 9f), P(9f, 9f), lerp(color.ui, UiColor.Black, .15f))
         }
-        drawCircle(UiColor(0x40000000), u * .5f, c + Offset(u * .04f, u * .08f))
-        drawCircle(Brush.radialGradient(listOf(UiColor.White, UiColor(0xFFD9DEEA)), c - Offset(u * .15f, u * .15f), u * .6f), u * .48f, c)
     }
 }
 
 @Composable
 private fun TokenLayer(
     state: GameState, tokens: List<Tk>, units: Float, movable: Set<Int>, flash: Set<Pair<Int, Int>>,
-    hopMs: Int, colorblind: Boolean, onTokenTap: (Int) -> Unit, modifier: Modifier,
+    hopMs: Int, colorblind: Boolean, modifier: Modifier,
 ) {
     val measurer = rememberTextMeasurer()
-    // hop between squares; slide back to the yard at a calmer pace
+    val sprites = remember { PawnSprites() }
+    // hop between squares; slide back to the yard at a calmer pace. A hop lasts a little longer than the time to the next
+    // one, so a walking pawn is still moving when its next square arrives instead of stopping on each.
     val anim = tokens.map {
-        animateOffsetAsState(Offset(it.point.x, it.point.y), tween(if (it.pos == YARD) 350 else hopMs, easing = LinearEasing), label = "token")
+        animateOffsetAsState(Offset(it.point.x, it.point.y), tween(if (it.pos == YARD) 350 else hopMs * 13 / 10, easing = LinearEasing), label = "token")
     }
-    val pulse by rememberInfiniteTransition(label = "pulse")
+    // runs only while there is a pawn to choose, so the board is not redrawn when nothing moves
+    val pulsing = if (movable.isEmpty()) null else rememberInfiniteTransition(label = "pulse")
         .animateFloat(.9f, 1.3f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "pulse")
     val groups = remember(tokens) { tokens.indices.groupBy { tokens[it].point }.values.toList() }
 
-    Canvas(
-        modifier.pointerInput(tokens, movable) {
-            detectTapGestures { tap ->
-                val u = size.width / units
-                tokens.filter { it.player == state.current && it.index in movable }
-                    .map { it to hypot(tap.x - it.point.x * u, tap.y - it.point.y * u) }
-                    .minByOrNull { it.second }?.takeIf { it.second < u * .9f }?.let { onTokenTap(it.first.index) }
-            }
-        },
-    ) {
+    Canvas(modifier) {
         val u = size.width / units
+        val pulse = pulsing?.value ?: .9f
         // draw back to front so nearer (lower) tokens overlap the ones behind them
         groups.sortedBy { anim[it.first()].value.y }.forEach { group ->
             group.forEachIndexed { i, ti ->
                 val t = tokens[ti]
                 val at = anim[ti].value * u + Offset(i * u * .12f, -i * u * .12f)
                 if (t.player to t.index in flash) drawCircle(UiColor.White, u * .75f, at, style = Stroke(u * .15f))
-                if (t.player == state.current && t.index in movable) {
-                    drawCircle(Ludo.colors.accent, u * .47f, at, style = Stroke(u * .09f))
-                    drawCircle(Ludo.colors.accent.copy(alpha = ((1.3f - pulse) / .4f).coerceIn(0f, 1f)), u * .5f * pulse, at, style = Stroke(u * .1f))
+                val big = t.pos == YARD
+                val canMove = t.player == state.current && t.index in movable
+                if (canMove) { // a glowing ring under the pawn's foot, and the pawn bobs
+                    val foot = at + Offset(0f, u * (if (big) .5f - 4 * .085f * 1.43f else .42f - 4 * .058f * 1.43f)) // the middle of the pawn's base
+                    val r = u * (if (big) .95f else .72f)
+                    drawCircle(Ludo.colors.accentLight.copy(alpha = .6f), r, foot)
+                    drawCircle(Ludo.colors.accent, r, foot, style = Stroke(u * .1f))
+                    drawCircle(Ludo.colors.accent.copy(alpha = ((1.3f - pulse) / .4f).coerceIn(0f, 1f)), r * pulse, foot, style = Stroke(u * .1f))
                 }
-                token(t.color, at, u, colorblind)
+                sprites.draw(this, t.color, if (canMove) at - Offset(0f, u * .5f * (pulse - .9f)) else at, u, colorblind, big)
             }
             if (group.size > 1) {
                 val at = anim[group.first()].value * u + Offset(u * .38f, -u * .38f) + Offset((group.size - 1) * u * .12f, -(group.size - 1) * u * .12f)
@@ -215,38 +223,98 @@ private fun TokenLayer(
     }
 }
 
-/** Teardrop outline: a circle of radius [r] at [head] narrowing to a point at [tip] straight below it. */
-private fun pin(head: Offset, r: Float, tip: Offset) = Path().apply {
-    val phi = Math.toDegrees(kotlin.math.acos(r / (tip.y - head.y).toDouble())).toFloat() // where the sides leave the circle
-    moveTo(tip.x, tip.y)
-    arcTo(androidx.compose.ui.geometry.Rect(head, r), 90f - phi, -(360f - 2 * phi), false)
-    close()
-}
+/** Each pawn drawn once into a small picture and then stamped: its gradients are too slow to rebuild for 16 pawns every frame. */
+private class PawnSprites {
+    private val cache = HashMap<List<Any>, ImageBitmap>()
 
-/** A map-pin token standing on a ring in the player colour; [at] is the square's centre, where the base sits. */
-private fun DrawScope.token(color: Color, at: Offset, u: Float, colorblind: Boolean) {
-    val base = at + Offset(0f, u * .18f)
-    val baseSize = Size(u * .82f, u * .36f)
-    fun oval(c: Offset, s: Size, fill: UiColor, style: androidx.compose.ui.graphics.drawscope.DrawStyle = androidx.compose.ui.graphics.drawscope.Fill) =
-        drawOval(fill, c - Offset(s.width / 2, s.height / 2), s, style = style)
-    // base: shadow, coloured ring with a lighter middle
-    oval(base + Offset(0f, u * .05f), baseSize, UiColor(0x40000000))
-    oval(base, baseSize, color.ui)
-    oval(base, Size(baseSize.width * .6f, baseSize.height * .6f), color.light)
-    oval(base, baseSize, color.dark, Stroke(u * .04f))
-    // pin: white rim, shaded colour, tip resting on the base
-    val head = at - Offset(0f, u * .36f)
-    val tip = base
-    drawPath(pin(head, u * .33f, tip + Offset(0f, u * .03f)), UiColor(0x50000000), style = Stroke(u * .06f)) // soft outline
-    drawPath(pin(head, u * .33f, tip), UiColor.White)
-    drawPath(pin(head, u * .25f, tip - Offset(0f, u * .11f)), Brush.radialGradient(listOf(color.light, color.ui, color.dark), head - Offset(u * .08f, u * .1f), u * .4f))
-    if (colorblind) {
-        shape(color, head, u * .14f, UiColor.Black)
-        shape(color, head, u * .1f, UiColor.White)
-    } else {
-        drawCircle(UiColor.White.copy(alpha = .8f), u * .07f, head - Offset(u * .08f, u * .09f))
+    fun draw(scope: DrawScope, color: Color, at: Offset, u: Float, colorblind: Boolean, big: Boolean) {
+        val side = kotlin.math.ceil(u * 4).toInt() // room for the tallest pawn above its square's centre
+        val center = Offset(side / 2f, side * .75f)
+        val img = cache.getOrPut(listOf(color, side, colorblind, big)) {
+            ImageBitmap(side, side).also {
+                CanvasDrawScope().draw(scope, scope.layoutDirection, androidx.compose.ui.graphics.Canvas(it), Size(side.toFloat(), side.toFloat())) { token(color, center, u, colorblind, big) }
+            }
+        }
+        scope.drawImage(img, at - center)
     }
 }
+
+/**
+ * A classic pawn: a round base, a cone body and a ball head, lit from the top left. [at] is the square's centre.
+ * Drawn taller than wide because the board is tilted back, which squashes it to normal proportions.
+ */
+internal fun DrawScope.token(color: Color, at: Offset, u: Float, colorblind: Boolean, big: Boolean = false, stretch: Float = 1.43f) {
+    val px = u * (if (big) .085f else .058f) // one pawn unit; the pawn is 18 x 24 units
+    val py = px * stretch
+    val foot = at + Offset(0f, u * (if (big) .5f else .42f))
+    fun pt(x: Float, y: Float) = Offset(foot.x + x * px, foot.y - y * py)
+    fun shade(c: Offset, r: Float, white: Boolean) = Brush.radialGradient(
+        *((if (white) listOf(0f to UiColor.White, .2f to color.light) else listOf(0f to color.light)) + listOf(.5f to color.ui, 1f to color.dark)).toTypedArray(), center = c, radius = r,
+    )
+    // shadow and base
+    drawOval(UiColor.Black.copy(alpha = .12f), pt(-10f, 7f) + Offset(0f, py * .8f), Size(20 * px, 8 * py)) // just a touch of contact shadow
+    drawOval(shade(pt(-2f, 6f), 12 * px, false), pt(-10f, 8f), Size(20 * px, 8 * py))
+    // body: a cone narrowing to the neck
+    val body = Path().apply {
+        moveTo(pt(-1.7f, 17f).x, pt(-1.7f, 17f).y); lineTo(pt(1.7f, 17f).x, pt(1.7f, 17f).y)
+        lineTo(pt(6f, 5f).x, pt(6f, 5f).y)
+        quadraticTo(pt(0f, 3f).x, pt(0f, 3f).y, pt(-6f, 5f).x, pt(-6f, 5f).y); close()
+    }
+    drawPath(body, shade(pt(-2.5f, 14f), 13 * px, true))
+    // head
+    val head = pt(0f, 18.5f)
+    drawOval(shade(head - Offset(2f * px, 2f * py), 8 * px, true), Offset(head.x - 5.5f * px, head.y - 5.5f * py), Size(11 * px, 11 * py))
+    if (colorblind) {
+        shape(color, head, px * 3.2f, UiColor.Black)
+        shape(color, head, px * 2.4f, UiColor.White)
+    }
+}
+
+private const val TILT = 32f
+private const val CAMERA = 1.67f // camera distance per unit of board width
+private const val LIFT = .036f // gap between the board's bottom edge and the bottom of the slab, per unit of width
+
+/**
+ * Where a point seen on the tilted board lies on the flat board: undoes the rotation about the bottom edge
+ * ([pivotY], in the outer box) and the perspective. Returns a position in the board's own (untilted) coordinates.
+ */
+internal fun untilt(p: Offset, w: Float, bh: Float, pivotY: Float): Offset {
+    val d = w * CAMERA
+    val t = Math.toRadians(TILT.toDouble())
+    val cos = cos(t).toFloat(); val sin = sin(t).toFloat()
+    val ys = p.y - pivotY
+    val y = ys * d / (d * cos + ys * sin) // board-plane distance from the bottom edge (negative: towards the top)
+    val s = d / (d - y * sin)
+    return Offset(w / 2 + (p.x - w / 2) / s, bh + y)
+}
+
+/** The board tilted back from its bottom edge like the design, on a blue slab ([slab]); keeps the given aspect ratio unrotated. */
+private fun Modifier.tilted(aspect: Float, slab: Boolean) = this
+    .drawBehind {
+        if (slab) {
+            val h = size.width * .078f
+            val tl = Offset(size.width * .008f, size.height - h)
+            drawRoundRect(UiColor(0x73281400), tl + Offset(0f, size.width * .03f), Size(size.width * .984f, h), CornerRadius(h * .9f))
+            drawRoundRect(Brush.verticalGradient(listOf(UiColor(0xFF2346C4), UiColor(0xFF142D86)), tl.y, tl.y + h), tl, Size(size.width * .984f, h), CornerRadius(h * .9f))
+        } else drawOval(Brush.radialGradient(listOf(UiColor(0x80281400), UiColor.Transparent), Offset(size.width / 2, size.height - size.width * .02f), size.width * .4f),
+            Offset(size.width * .1f, size.height - size.width * .07f), Size(size.width * .8f, size.width * .1f))
+    }
+    .layout { m, c ->
+        // visible height of a board tilted 32deg back with this camera, per unit of its own height
+        val k = .66f
+        val lift = LIFT
+        val w = minOf(c.maxWidth.toFloat(), if (c.hasBoundedHeight) c.maxHeight / (k / aspect + lift) else Float.MAX_VALUE).toInt()
+        val bh = (w / aspect).toInt()
+        val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, bh))
+        val h = (bh * k + w * lift).toInt()
+        layout(w, h) {
+            p.placeWithLayer(0, (h - w * lift - bh).toInt()) {
+                rotationX = TILT
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)
+                cameraDistance = w * CAMERA / 72f // the layer camera works in 72ths; this gives the design's perspective (640px for a 384px board)
+            }
+        }
+    }
 
 /** Colorblind mode: circle (red), square (green), triangle (yellow), diamond (blue), hexagon (purple), down triangle (orange). Otherwise always a circle. */
 internal fun DrawScope.shape(color: Color, at: Offset, r: Float, fill: UiColor) {
@@ -270,7 +338,7 @@ private fun poly(at: Offset, r: Float, n: Int, start: Double) = Path().apply {
 }
 
 /** Hollow safe-square star: an outline only. */
-internal fun DrawScope.star(at: Offset, r: Float, color: UiColor) {
+internal fun DrawScope.star(at: Offset, r: Float, color: UiColor, filled: Boolean = false) {
     val path = Path()
     for (i in 0 until 10) {
         val rad = if (i % 2 == 0) r else r * .45f
@@ -279,7 +347,7 @@ internal fun DrawScope.star(at: Offset, r: Float, color: UiColor) {
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
-    drawPath(path, color, style = Stroke(r * .14f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    if (filled) drawPath(path, color) else drawPath(path, color, style = Stroke(r * .14f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
 }
 
 /** The design's sunken tray: a light rim around a colored floor, shadowed along its top edge. */
@@ -292,7 +360,3 @@ internal fun DrawScope.yardTray(color: Color, tl: Offset, size: Size, corner: Co
     drawRoundRect(color.ui, inTl, inSize, inCorner)
     drawRoundRect(Brush.verticalGradient(listOf(UiColor(0x66000000), UiColor.Transparent), inTl.y, inTl.y + u * .55f), inTl, inSize, inCorner)
 }
-
-/** A shallow spot on the tray floor where a token waits. */
-internal fun DrawScope.yardCup(color: Color, at: Offset, u: Float) =
-    drawCircle(Brush.verticalGradient(listOf(lerp(color.ui, UiColor.Black, .3f), lerp(color.ui, UiColor.Black, .1f)), at.y - u * .5f, at.y + u * .5f), u * .5f, at)

@@ -63,7 +63,7 @@ fun Modifier.card(shape: Shape = LudoShapes.medium): Modifier {
 
 /** Round glossy blue button: back, pause, sound, settings. */
 @Composable
-fun IconSquare(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, dim: Dp = Dimens.iconButton) {
+fun IconSquare(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, dim: Dp = Dimens.iconButton, label: String? = null) {
     val c = Ludo.colors
     Box(
         modifier.size(dim).lip(CircleShape, c.roundLip).clip(CircleShape)
@@ -71,7 +71,25 @@ fun IconSquare(icon: ImageVector, contentDescription: String, onClick: () -> Uni
             .border(3.dp, c.roundRim, CircleShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription, Modifier.size(dim * .46f), tint = Color.White) }
+    ) {
+        if (label == null) Icon(icon, contentDescription, Modifier.size(dim * .46f), tint = Color.White)
+        else Column(horizontalAlignment = Alignment.CenterHorizontally) { // the design's labelled game buttons
+            Icon(icon, contentDescription, Modifier.size(dim * .38f), tint = Color.White)
+            Text(label, style = display(12, Color.White))
+        }
+    }
+}
+
+/** The design's small dark round button (sound, settings on the game screen). */
+@Composable
+fun DarkRound(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(48.dp).lip(CircleShape, Color(0xFF0B1040), 3.dp).clip(CircleShape)
+            .background(Brush.radialGradient(0f to Color(0xFF2C3B96), .72f to Color(0xFF141B58), center = Offset.Unspecified))
+            .border(3.dp, Color(0xFF2B3A8C), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription, Modifier.size(24.dp), tint = Color.White) }
 }
 
 /** The one main action on a screen: glossy yellow with a light rim and an amber edge. */
@@ -137,12 +155,14 @@ fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
 
 /** Whole row toggles; 48dp minimum touch target. */
 @Composable
-fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+fun SwitchRow(label: String, checked: Boolean, hint: String? = null, icon: ImageVector? = null, iconTint: Color = Color.White, divider: Boolean = false, onChange: (Boolean) -> Unit) {
     val c = Ludo.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .then(if (divider) Modifier.drawBehind { drawRect(Color(0x337888FF), Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) } else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) { Icon(icon, null, Modifier.size(26.dp), tint = iconTint); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, style = display(16, c.text))
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = c.textMuted)

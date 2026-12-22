@@ -1,0 +1,7 @@
+<resources>
+    <!-- Android 12+ draws its own startup screen (white by default) around the app icon: use the home screen's blue -->
+    <style name="Theme.Ludo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0E1630</item>
+        <item name="android:windowSplashScreenBackground">#FF2430A8</item>
+    </style>
+</resources>

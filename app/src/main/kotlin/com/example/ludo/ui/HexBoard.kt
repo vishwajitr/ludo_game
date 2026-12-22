@@ -97,12 +97,14 @@ internal fun HexBackground(modifier: Modifier, active: Color, colorblind: Boolea
     Canvas(modifier) {
         val pal = Ludo.colors
         val u = size.width / HexGeometry.W
-        val bevel = u * .07f
         fun px(p: P) = Offset(p.x * u, p.y * u)
-        fun raised(k: Int, c: P, fill: UiColor) {
-            drawPath(poly(HexGeometry.square(k, c, .46f), u, Offset(bevel * .5f, bevel * .6f)), lerp(fill, UiColor.Black, .2f))
-            drawPath(poly(HexGeometry.square(k, c, .46f), u, Offset(-bevel * .4f, -bevel * .5f)), lerp(fill, UiColor.White, .4f))
-            drawPath(poly(HexGeometry.square(k, c, .46f - .06f), u), fill)
+        // the design's tiles: white (or the home colour) with a darker lip below
+        fun raised(k: Int, c: P, color: Color?) {
+            val sq = HexGeometry.square(k, c, .44f)
+            val top = poly(sq, u)
+            val ys = sq.map { it.y * u }
+            drawPath(poly(sq, u, Offset(0f, u * .07f)), color?.dark ?: UiColor(0xFFC3C9D8))
+            drawPath(top, Brush.verticalGradient(listOf(color?.light ?: UiColor.White, color?.ui ?: UiColor(0xFFE9ECF3)), ys.min(), ys.max()))
         }
 
         // blue hex frame like the square board's: a dark side edge, then the lit frame, then the slab
@@ -119,26 +121,16 @@ internal fun HexBackground(modifier: Modifier, active: Color, colorblind: Boolea
             // the design's rounded-square tray: the largest that clears both arms
             val side = 3.45f * u
             yardTray(color, yc - Offset(side / 2, side / 2), Size(side, side), CornerRadius(u * .62f), u)
-            repeat(4) { yardCup(color, px(HexGeometry.yardSlot(color, it)), u) }
             if (colorblind) shape(color, yc, u * .45f, color.ui.copy(alpha = .35f))
             if (color == active) drawPath(poly(shape, u), pal.accent, style = Stroke(u * .2f, join = StrokeJoin.Round))
         }
 
         HexGeometry.track.forEachIndexed { abs, cell ->
-            val startOf = Board.HEX.colors.firstOrNull { it.start == abs }
-            raised(cell.arm, cell.center, startOf?.ui ?: pal.boardCell)
-            if (abs in Board.HEX.safe && startOf == null) star(px(cell.center), u * .36f, pal.star)
+            raised(cell.arm, cell.center, null)
+            val owner = Board.HEX.colors.firstOrNull { it.start == abs || (it.start + 8) % Board.HEX.trackLen == abs }
+            if (abs in Board.HEX.safe && owner != null) star(px(cell.center), u * .36f, owner.ui, filled = true)
         }
-        for (color in Board.HEX.colors) {
-            HexGeometry.homeColumn(color).forEach { raised(it.arm, it.center, color.ui) }
-            val a = HexGeometry.arrowCell(color)
-            val deg = Math.toDegrees(HexGeometry.angle(color.ordinal)).toFloat() + 180f // pointing inward
-            withTransform({ translate(a.center.x * u, a.center.y * u); rotate(deg, Offset.Zero); scale(u, u, Offset.Zero) }) {
-                drawLine(color.ui, Offset(-.3f, 0f), Offset(.25f, 0f), .11f, StrokeCap.Round)
-                drawLine(color.ui, Offset(.25f, 0f), Offset(.03f, -.22f), .11f, StrokeCap.Round)
-                drawLine(color.ui, Offset(.25f, 0f), Offset(.03f, .22f), .11f, StrokeCap.Round)
-            }
-        }
+        for (color in Board.HEX.colors) HexGeometry.homeColumn(color).forEach { raised(it.arm, it.center, color) }
 
         // centre pyramid: one triangle per colour, shaded by which way it faces
         val c = HexGeometry.middle
@@ -149,7 +141,5 @@ internal fun HexBackground(modifier: Modifier, active: Color, colorblind: Boolea
             val fill = if (lit > 0) lerp(color.ui, UiColor.White, .2f * lit) else lerp(color.ui, UiColor.Black, -.15f * lit)
             drawPath(poly(listOf(HexGeometry.centre[k], HexGeometry.centre[(k + 1) % 6], c), u), fill)
         }
-        drawCircle(UiColor(0x40000000), u * .5f, px(c) + Offset(u * .04f, u * .08f))
-        drawCircle(Brush.radialGradient(listOf(UiColor.White, UiColor(0xFFD9DEEA)), px(c) - Offset(u * .15f, u * .15f), u * .6f), u * .48f, px(c))
     }
 }

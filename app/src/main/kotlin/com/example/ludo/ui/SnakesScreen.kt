@@ -249,8 +249,8 @@ private fun SnakesGame(
                     SecondaryButton("Home", onHome, Modifier.weight(1f))
                 }
             } else ControlBar(Modifier, onHome, if (canRoll) "Roll Dice" else "Wait…", canRoll, ::roll, {
-                DiceView(dice, rolling, enabled = canRoll, tint = color.ui, dim = 56.dp) { roll() }
-            }) { IconSquare(LudoIcons.Trophy, "Snakes & Ladders leaderboard", onLeaderboard, dim = 58.dp) }
+                DiceView(dice, rolling, enabled = canRoll, dim = 56.dp) { roll() }
+            }) { IconSquare(LudoIcons.Trophy, "Snakes & Ladders leaderboard", onLeaderboard, dim = 64.dp, label = "Ranks") }
         }
     }
 }
@@ -279,7 +279,7 @@ private fun SnakesBoard(pos: List<Int>, active: Int, modifier: Modifier) {
             .semantics { contentDescription = "Snakes and ladders board" },
     ) {
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))) {
-            BoardArt(Modifier.fillMaxSize().graphicsLayer())
+            BoardArt(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)) // kept as one picture
             Tokens(pos, active, Modifier.fillMaxSize())
         }
     }
