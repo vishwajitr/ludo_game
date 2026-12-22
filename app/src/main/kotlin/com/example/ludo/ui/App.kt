@@ -41,10 +41,11 @@ fun LudoApp(vm: AppViewModel, ads: Ads) {
     val ctx = LocalContext.current
     val fx = remember { SoundFx(ctx) }.also { it.enabled = settings.sound }
     val music = remember { Music(ctx) }
+    LaunchedEffect(settings.musicVolume) { music.volume = settings.musicVolume }
     DisposableEffect(Unit) { onDispose { fx.release(); music.release() } }
     val started by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    LaunchedEffect(settings.music, started.isAtLeast(Lifecycle.State.STARTED)) {
-        if (settings.music && started.isAtLeast(Lifecycle.State.STARTED)) music.start() else music.pause()
+    LaunchedEffect(settings.music, settings.track, started.isAtLeast(Lifecycle.State.STARTED)) {
+        if (settings.music && started.isAtLeast(Lifecycle.State.STARTED)) music.start(settings.track) else music.pause()
     }
 
     // status/navigation bar icons must contrast with the theme's background

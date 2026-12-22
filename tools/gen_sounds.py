@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the tiny WAV effects and the music loop in app/src/main/res/raw (stdlib only)."""
+"""Generates the tiny WAV effects in app/src/main/res/raw (stdlib only)."""
 import math, random, struct, wave, os
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "res", "raw")
@@ -72,10 +72,3 @@ win = mix(*[at(1.3, s0, lowpass(brass(f, d), .35)) for s0, f, d in notes],
           at(1.3, .45, lowpass(brass(659.25, .7, .6), .35)), at(1.3, .45, lowpass(brass(783.99, .7, .6), .35)),
           *[at(1.3, .5 + k * .07, partials(random.choice((2093, 2637, 3136)), .4, BELL, 6, .25)) for k in range(6)])
 write("win", norm(win), R)
-# music: 12 s pentatonic arpeggio over a soft pad, 8 kHz 8-bit
-MR = 8000; notes = [261.63, 293.66, 329.63, 392.0, 440.0]; music = []
-seq = [0, 2, 4, 2, 1, 3, 4, 3, 0, 2, 3, 2, 1, 2, 4, 1]
-for n in seq:
-    music += [s * .5 for s in tone(notes[n], 0.75, MR, 2.5)]
-pad = [0.15 * math.sin(2 * math.pi * 130.81 * i / MR) + 0.1 * math.sin(2 * math.pi * 196.0 * i / MR) for i in range(len(music))]
-write("music", [m + p for m, p in zip(music, pad)], MR, bits=8)

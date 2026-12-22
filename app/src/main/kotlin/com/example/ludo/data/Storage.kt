@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.ludo.Track
 import kotlinx.coroutines.flow.*
 import ludo.engine.GameRecord
 import ludo.engine.HistoryCodec
@@ -14,6 +15,8 @@ import ludo.engine.SavedGame
 data class Settings(
     val sound: Boolean = true,
     val music: Boolean = true,
+    val track: Track = Track.CLASSIC,
+    val musicVolume: Float = .5f, // 0..1
     val haptics: Boolean = true,
     val animSpeed: Int = 1, // 1x or 2x
     val autoMove: Boolean = true,
@@ -26,6 +29,8 @@ private val Context.store: DataStore<Preferences> by preferencesDataStore("ludo"
 
 private val SOUND = booleanPreferencesKey("sound")
 private val MUSIC = booleanPreferencesKey("music")
+private val TRACK = stringPreferencesKey("track")
+private val MUSIC_VOL = floatPreferencesKey("musicVolume")
 private val HAPTICS = booleanPreferencesKey("haptics")
 private val SPEED = intPreferencesKey("speed")
 private val AUTO = booleanPreferencesKey("auto")
@@ -46,7 +51,7 @@ class AppContainer(context: Context) {
 
     val settings: Flow<Settings> = ds.data.map { p ->
         Settings(
-            p[SOUND] ?: true, p[MUSIC] ?: true, p[HAPTICS] ?: true, p[SPEED] ?: 1, p[AUTO] ?: true, p[DARK] ?: false, p[CBLIND] ?: false,
+            p[SOUND] ?: true, p[MUSIC] ?: true, Track.entries.find { it.name == p[TRACK] } ?: Track.CLASSIC, p[MUSIC_VOL] ?: .5f, p[HAPTICS] ?: true, p[SPEED] ?: 1, p[AUTO] ?: true, p[DARK] ?: false, p[CBLIND] ?: false,
             Rules(p[BLOCK] ?: false, p[MUST] ?: false, p[ONE_OUT] ?: false, p[ONE_SIX] ?: false, p[ANY_ROLL] ?: true),
         )
     }
@@ -54,7 +59,7 @@ class AppContainer(context: Context) {
     suspend fun updateSettings(f: (Settings) -> Settings) {
         val n = f(settings.first())
         ds.edit {
-            it[SOUND] = n.sound; it[MUSIC] = n.music; it[HAPTICS] = n.haptics; it[SPEED] = n.animSpeed
+            it[SOUND] = n.sound; it[MUSIC] = n.music; it[TRACK] = n.track.name; it[MUSIC_VOL] = n.musicVolume; it[HAPTICS] = n.haptics; it[SPEED] = n.animSpeed
             it[AUTO] = n.autoMove; it[DARK] = n.dark; it[CBLIND] = n.colorblind
             it[BLOCK] = n.rules.blockades; it[MUST] = n.rules.mustCaptureToEnterHome
             it[ONE_OUT] = n.rules.startWithOneOut; it[ONE_SIX] = n.rules.oneOrSixToLeave; it[ANY_ROLL] = n.rules.anyRollToLeave

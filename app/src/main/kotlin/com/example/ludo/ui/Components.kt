@@ -187,6 +187,7 @@ fun <T> Segmented(
     modifier: Modifier = Modifier,
     accent: Color = Ludo.colors.accent,
     height: Dp = 46.dp,
+    textSize: Int = 15,
     onSelect: (T) -> Unit,
 ) {
     val c = Ludo.colors
@@ -207,7 +208,7 @@ fun <T> Segmented(
             ) {
                 Text(
                     label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = display(15, when { !on -> Color.White; !tinted -> c.onAccent; accent.luminance() > .45f -> Color(0xFF141B33); else -> Color.White }),
+                    style = display(textSize, when { !on -> Color.White; !tinted -> c.onAccent; accent.luminance() > .45f -> Color(0xFF141B33); else -> Color.White }),
                 )
             }
         }

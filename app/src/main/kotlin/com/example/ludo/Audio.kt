@@ -1,6 +1,7 @@
 package com.example.ludo
 
 import android.content.Context
+import android.animation.ValueAnimator
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
@@ -26,14 +27,35 @@ class SoundFx(context: Context) {
     fun release() = pool.release()
 }
 
-/** Looping background music, created lazily so it costs nothing when switched off. */
+/** Background tunes to choose from. Saved by name, so don't rename them. */
+enum class Track(val label: String, val res: Int) {
+    CLASSIC("Classic", R.raw.music_classic), HAPPY("Happy", R.raw.music_happy), DESI("Desi", R.raw.music_desi),
+    CHILL("Chill", R.raw.music_chill), NATURE("Nature", R.raw.music_nature),
+}
+
+/** Looping background music, created lazily so it costs nothing when switched off. Fades in, so it never starts with a jolt. */
 class Music(private val context: Context) {
     private var player: MediaPlayer? = null
+    private var track: Track? = null
+    private var fade: ValueAnimator? = null
+    private var level = 0f
 
-    fun start() {
-        if (player == null) player = MediaPlayer.create(context, R.raw.music)?.apply { isLooping = true; setVolume(.12f, .12f) }
+    /** Loudness as chosen in Settings, 0..1. Squared because that is how loudness is heard; even the top is quiet enough to sit behind the game. */
+    var volume = .5f
+        set(v) { field = v; apply() }
+
+    private fun apply() { val g = .16f * volume * volume * level; player?.setVolume(g, g) }
+
+    fun start(t: Track) {
+        if (t != track) release()
+        track = t
+        if (player == null) player = MediaPlayer.create(context, t.res)?.apply { isLooping = true }
+        if (player?.isPlaying == true) return
+        level = 0f; apply()
         player?.start()
+        fade?.cancel()
+        fade = ValueAnimator.ofFloat(0f, 1f).apply { duration = 1500; addUpdateListener { level = it.animatedValue as Float; apply() }; start() }
     }
-    fun pause() { player?.takeIf { it.isPlaying }?.pause() }
-    fun release() { player?.release(); player = null }
+    fun pause() { fade?.cancel(); player?.takeIf { it.isPlaying }?.pause() }
+    fun release() { fade?.cancel(); player?.release(); player = null }
 }
