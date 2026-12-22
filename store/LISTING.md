@@ -1,13 +1,13 @@
 # Google Play listing – Ludo
 
-Package ID: `com.vishwajitr.ludo` · Version 1.1.0 (code 4) · Upload file: `app/build/outputs/bundle/release/app-release.aab`, built after the AdMob setup below
+Package ID: `com.vishwajitr.ludo` · Version 1.3.0 (code 7) · Upload file: `app/build/outputs/bundle/release/app-release.aab`, built after the AdMob setup below
 
 ## Store listing
 
 **App name** (max 30): `Ludo Classic: Board Game`
 
 **Short description** (max 80):
-`Classic Ludo plus Snakes & Ladders for 2-4 players. Friends or bots, offline.`
+`Classic Ludo for 2-6 players, plus Snakes & Ladders. Friends or bots, offline.`
 
 **Full description** (max 4000):
 
@@ -15,23 +15,26 @@ Package ID: `com.vishwajitr.ludo` · Version 1.1.0 (code 4) · Upload file: `app
 Roll the dice, race your tokens around the board and send your rivals back to their yard. Ludo is the classic family board game, made to play anywhere, even offline.
 
 PLAY YOUR WAY
-- Pass-and-play with 2 to 4 people on one phone
+- Pass-and-play with 2, 3, 4 or 6 people on one phone
+- Ludo for 6: a special six-sided board for big families
 - Play against the computer, or mix humans and bots in any seats
 - Three bot levels: Easy, Medium and Hard. Hard plans ahead and weighs the risk of every move
 
 CLASSIC RULES, YOUR HOUSE RULES
-- Roll a 6 to leave the yard, and roll again after a 6, a capture or reaching home
+- Leave the yard on any roll, or switch to the classic "6 to start" rule
+- Roll again after a 6, a capture or reaching home
 - Safe squares keep your tokens from being captured
 - Optional house rules: blockades, capture before entering home, start with one token out, 1 or 6 to leave the yard
 
 BUILT TO FEEL GOOD
-- Smooth dice roll and hopping token animations
-- Sound effects with a different pitch for each player, quiet background music, and haptic feedback (each can be switched off)
-- Dark mode, 2x animation speed, and landscape play
+- A 3D board and pawns, with a realistic 3D dice that tumbles when you roll
+- Sound effects with a different pitch for each player, and haptic feedback (each can be switched off)
+- Five soft background tunes to choose from, with their own volume control
+- 2x animation speed, and landscape play
 - Your game is saved after every move, so you can continue any time
 - A local leaderboard that tracks wins on your device
 
-NEW: SNAKES & LADDERS
+SNAKES & LADDERS
 - A second classic in the same app: climb the ladders, dodge the snakes, first to 100 wins
 - 2 to 4 players, with friends or against the computer
 - A 6 rolls again, and you need the exact roll to land on 100
@@ -47,7 +50,7 @@ Play offline with no sign-up. A small banner sits below the screen and an occasi
 
 **App icon** (512x512): `store/icon-512.png`
 **Feature graphic** (1024x500): `store/feature-graphic.png`
-**Phone screenshots** (min 2): `store/screenshots/1-home.png` ... `6-snakes-setup.png`, captioned and framed by `tools/gen_store_assets.py`; upload in file order
+**Phone screenshots** (min 2): `store/screenshots/1-home.png` ... `6-settings.png`, captioned and framed by `tools/gen_store_assets.py`; upload in file order
 
 ## App content (Play Console)
 
